@@ -230,6 +230,74 @@ class ConsumptionRequestWithoutReasonTest extends TestCase
         ];
     }
 
+    public function test_consumption_sla_receipt_reporting_and_reopen_have_independent_clocks(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $this->travelTo(\Carbon\Carbon::parse('2026-11-30T12:00:00+07:00'));
+        $ticket = $this->consumptionSlaTicket();
+        $this->post(route('ticket.consumption.flow', $ticket), ['workflow_status' => 'RECEIVED', 'consumption_received_at' => '2026-11-30T11:00'])
+            ->assertSessionHasNoErrors();
+        $ticket->refresh();
+        $sla = app(\App\Services\ConsumptionSlaService::class)->snapshot($ticket);
+        $this->assertSame(120.0, $sla['ga']['elapsed_minutes']);
+        $this->assertSame(60.0, $sla['reporting']['elapsed_minutes']);
+        $this->assertSame('running', $sla['reporting']['state']);
+        $receivedAt = data_get($ticket->payload, 'consumption_sla.received_at');
+
+        $this->travel(1)->hours();
+        $this->post(route('ticket.consumption.flow', $ticket), ['workflow_status' => 'RECEIVED', 'consumption_received_at' => '2026-11-30T12:00'])->assertSessionHasNoErrors();
+        $this->assertSame($receivedAt, data_get($ticket->fresh()->payload, 'consumption_sla.received_at'));
+        $this->post(route('ticket.consumption.evidence', $ticket), ['accountability_bundle_file' => UploadedFile::fake()->create('bundle.pdf', 5, 'application/pdf')])
+            ->assertSessionHasNoErrors();
+        $ticket->refresh();
+        $sla = app(\App\Services\ConsumptionSlaService::class)->snapshot($ticket);
+        $this->assertSame('completed', $sla['reporting']['state']);
+        $this->assertSame(120.0, $sla['reporting']['elapsed_minutes']);
+
+        $this->travel(2)->hours();
+        $this->post(route('ticket.consumption.flow', $ticket), ['workflow_status' => 'CLOSED'])->assertSessionHasNoErrors();
+        $sla = app(\App\Services\ConsumptionSlaService::class)->snapshot($ticket->fresh());
+        $this->assertSame(120.0, $sla['ga']['elapsed_minutes']);
+        $this->assertSame(120.0, $sla['reporting']['elapsed_minutes']);
+        $this->post(route('ticket.consumption.reopen', $ticket), ['reason' => 'Perbaiki laporan kegiatan'])->assertSessionHasNoErrors();
+        $sla = app(\App\Services\ConsumptionSlaService::class)->snapshot($ticket->fresh());
+        $this->assertSame(120.0, $sla['ga']['elapsed_minutes']);
+        $this->assertSame('running', $sla['reporting']['state']);
+        $this->assertSame(240.0, $sla['reporting']['elapsed_minutes']);
+    }
+
+    public function test_consumption_sla_rejects_impossible_receipt_and_report_without_receipt(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-11-30T12:00:00+07:00'));
+        $ticket = $this->consumptionSlaTicket();
+        foreach (['2026-11-30T08:00', '2026-12-01T08:00'] as $time) {
+            $this->postJson(route('ticket.consumption.flow', $ticket), ['workflow_status' => 'RECEIVED', 'consumption_received_at' => $time])
+                ->assertUnprocessable()->assertJsonValidationErrors('consumption_received_at');
+        }
+        $this->postJson(route('ticket.consumption.flow', $ticket), ['workflow_status' => 'REPORTED'])
+            ->assertUnprocessable()->assertJsonValidationErrors('workflow_status');
+        $this->assertNull(data_get($ticket->fresh()->payload, 'consumption_sla.received_at'));
+        $this->assertDatabaseCount('ticket_histories', 0);
+    }
+
+    private function consumptionSlaTicket(): Ticket
+    {
+        $data = $this->otherConsumptionRequest();
+        $this->mock(LrtjSpaceMobileNotificationService::class, function (MockInterface $mock) {
+            $mock->shouldReceive('notifyTicketStatusChanged')->zeroOrMoreTimes();
+        });
+        foreach (['Closed', 'In Progress'] as $name) DB::table('statuses')->insert(['name' => $name]);
+        $ga = User::create(['name' => 'Tim GA', 'email' => 'ga.sla@example.test', 'password' => 'secret', 'role' => 'ga']);
+        $this->actingAs($ga);
+        $payload = \App\Services\ConsumptionSlaService::initialize(['request_type' => 'consumption', 'workflow_status' => 'APPROVED_BY_BUM']);
+        $payload = \App\Services\ConsumptionSlaService::stamp($payload, 'ga_started_at', \Carbon\Carbon::parse('2026-11-30T09:00:00+07:00'));
+
+        return Ticket::withoutEvents(fn () => Ticket::create([
+            'ticket_no' => 'KONSUMSI-SLA-001', 'requester_id' => $ga->id, 'category_id' => $data['category_id'],
+            'title' => 'Rapat SLA', 'payload' => $payload, 'created_at' => now()->subDay(),
+        ]));
+    }
+
     #[\PHPUnit\Framework\Attributes\DataProvider('requesterRoles')]
     public function test_public_consumption_request_can_be_submitted_without_reason(string $requesterRole): void
     {

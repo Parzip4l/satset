@@ -8,6 +8,7 @@ use App\Models\Master\ProcurementReceiving;
 use App\Models\Master\Status;
 use App\Models\Master\StockMovement;
 use App\Models\Master\Ticket;
+use App\Services\ConsumptionSlaService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -44,6 +45,7 @@ class ExecutiveSummaryController extends Controller
         $query = $this->ticketQuery($dateFrom, $dateTo, $requestType, $statusId);
         $tickets = $this->reportTickets($query);
         $summary = $this->summarize($tickets, $query);
+        $consumptionSlaSummary = app(ConsumptionSlaService::class)->summarize($tickets);
 
         $periodDays = max(1, $dateFrom->diffInDays($dateTo) + 1);
         $previousTo = $dateFrom->copy()->subSecond();
@@ -76,6 +78,7 @@ class ExecutiveSummaryController extends Controller
             'requestType',
             'statusId',
             'summary',
+            'consumptionSlaSummary',
             'previous',
             'trend',
             'statusDistribution',
@@ -101,7 +104,7 @@ class ExecutiveSummaryController extends Controller
 
     private function reportTickets(Builder $query): Collection
     {
-        return (clone $query)
+        $tickets = (clone $query)
             ->with(['status:id,name', 'priority:id,name', 'category:id,name', 'department:id,name'])
             ->get([
                 'id',
@@ -114,6 +117,10 @@ class ExecutiveSummaryController extends Controller
                 'resolved_at',
                 'closed_at',
             ]);
+        $tickets->filter(fn ($ticket) => data_get($ticket->payload, 'request_type') === 'consumption')
+            ->loadMissing(['approvals', 'histories', 'attachments']);
+
+        return $tickets;
     }
 
     private function summarize(Collection $tickets, Builder $query): array

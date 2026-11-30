@@ -125,6 +125,9 @@ class SatsetApprovalDecisionService
             } elseif ($requestType === 'consumption') {
                 if ((int) $lockedApproval->level === 1) {
                     $payload['workflow_status'] = $normalizedStatus === 'approved' ? 'WAITING_BUM_VERIFICATION' : 'REJECTED_BY_MANAGER';
+                    if ($normalizedStatus === 'approved') {
+                        $payload = ConsumptionSlaService::stamp($payload, 'ga_started_at');
+                    }
                     $ticketStatusName = $normalizedStatus === 'approved' ? 'In Progress' : 'Closed';
                 } else {
                     $payload['workflow_status'] = $normalizedStatus === 'approved' ? 'APPROVED_BY_BUM' : 'REJECTED_BY_BUM';

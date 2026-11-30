@@ -12,6 +12,7 @@ use App\Models\Master\StockOpname;
 use App\Models\Master\Ticket;
 use App\Services\ConsumableItemImportService;
 use App\Services\ConsumableStockService;
+use App\Services\ConsumptionSlaService;
 use App\Services\StockOpnameReportService;
 use App\Support\TicketAccess;
 use Carbon\Carbon;
@@ -811,7 +812,7 @@ class BumInventoryController extends Controller
             ->latest('received_date')
             ->get();
 
-        $consumptions = Ticket::where('payload->request_type', 'consumption')
+        $consumptions = Ticket::with(['approvals', 'histories', 'attachments'])->where('payload->request_type', 'consumption')
             ->whereYear('created_at', $date->year)
             ->whereMonth('created_at', $date->month)
             ->latest()
@@ -822,6 +823,7 @@ class BumInventoryController extends Controller
             ->whereMonth('created_at', $date->month)
             ->get();
 
+        $consumptionSlaSummary = app(ConsumptionSlaService::class)->summarize($consumptions);
         $consumptionChart = $consumptions->groupBy(fn ($ticket) => trim((string) data_get($ticket->payload, 'consumption_type')) ?: 'Tidak diketahui')
             ->map(fn ($tickets, $name) => ['name' => $name, 'value' => $tickets->count()])
             ->sortByDesc('value')->values();
@@ -829,7 +831,7 @@ class BumInventoryController extends Controller
             ->map(fn ($tickets, $name) => ['name' => $name, 'value' => $tickets->count()])
             ->sortByDesc('value')->values();
 
-        return view('bum.reports', compact('period', 'usage', 'usageChart', 'opnameRows', 'receivings', 'consumptions', 'consumptionChart', 'gaReportChart'));
+        return view('bum.reports', compact('period', 'usage', 'usageChart', 'opnameRows', 'receivings', 'consumptions', 'consumptionChart', 'gaReportChart', 'consumptionSlaSummary'));
     }
 
     private function transferReturnTicket(?int $id): ?Ticket

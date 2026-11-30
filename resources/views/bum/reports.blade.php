@@ -222,6 +222,7 @@
     </div>
 
     <div class="row g-3 mb-4">
+        <div class="col-12">@include('bum.partials.consumption-sla-summary')</div>
         @foreach([
             ['label' => 'Qty Keluar Gudang Kecil', 'value' => number_format($usageTotal), 'icon' => 'bi-box-arrow-up', 'color' => 'primary'],
             ['label' => 'Qty Masuk Gudang Besar', 'value' => number_format($receivedTotal), 'icon' => 'bi-truck', 'color' => 'success'],
@@ -457,6 +458,9 @@
                                 <tr data-activity="{{ data_get($ticket->payload, 'activity_name', $ticket->title) }}" data-participants="{{ (int) data_get($ticket->payload, 'participant_count', 0) }}" data-status="{{ data_get($ticket->payload, 'workflow_status', '-') }}">
                                     <td class="wrap">
                                         <a href="{{ route('ticket.show', $ticket) }}" class="fw-semibold text-decoration-none">{{ data_get($ticket->payload, 'activity_name', $ticket->title) }}</a>
+                                        @php($ticketSla = app(\App\Services\ConsumptionSlaService::class)->snapshot($ticket))
+                                        <div class="small text-muted mt-1">Pemenuhan GA: {{ $ticketSla['ga']['duration'] }} · {{ $ticketSla['ga']['state_label'] }}</div>
+                                        <div class="small text-muted">Pelaporan User: {{ $ticketSla['reporting']['duration'] }} · {{ $ticketSla['reporting']['state_label'] }}</div>
                                     </td>
                                     <td class="text-end fw-bold">{{ number_format((int) data_get($ticket->payload, 'participant_count', 0)) }}</td>
                                     <td><span class="badge bg-light text-dark border soft-badge">{{ data_get($ticket->payload, 'workflow_status', '-') }}</span></td>

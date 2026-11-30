@@ -586,6 +586,8 @@
         </div>
     </div>
 
+    @include('bum.partials.consumption-sla-summary')
+
     <div class="executive-metrics">
         @foreach($metricCards as $metric)
             @php($delta = round($summary[$metric['key']] - $previous[$metric['key']], 1))

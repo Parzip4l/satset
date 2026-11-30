@@ -18,6 +18,8 @@ class ExecutiveSummaryReportTest extends TestCase
         parent::setUp();
 
         foreach ([
+            'ticket_histories',
+            'attachments',
             'stock_opname_items',
             'stock_opnames',
             'procurement_receiving_items',
@@ -83,8 +85,50 @@ class ExecutiveSummaryReportTest extends TestCase
             $table->foreignId('request_id');
             $table->foreignId('approver_id');
             $table->string('status');
+            $table->integer('level')->default(1);
+            $table->timestamp('decided_at')->nullable();
             $table->timestamps();
         });
+        Schema::create('ticket_histories', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('ticket_id');
+            $table->string('action')->nullable();
+            $table->timestamps();
+        });
+        Schema::create('attachments', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('request_id');
+            $table->string('attachment_type');
+            $table->timestamp('uploaded_at')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    public function test_consumption_summary_separates_ga_and_user_durations_and_includes_legacy_events(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-11-30T20:00:00+07:00'));
+        $user = User::create(['name' => 'GA', 'email' => 'ga.sla@example.test', 'password' => 'password', 'role' => 'ga']);
+        Auth::login($user);
+        $status = DB::table('statuses')->insertGetId(['name' => 'Closed']);
+        $milestones = ['ga_started_at' => '2026-11-30T08:00:00+07:00', 'received_at' => '2026-11-30T10:00:00+07:00', 'reported_at' => '2026-11-30T12:00:00+07:00'];
+        foreach (['CLOSED', 'CLOSED', 'CANCELLED'] as $index => $workflow) {
+            $id = DB::table('requests')->insertGetId([
+                'ticket_no' => 'SLA-'.$index, 'requester_id' => $user->id, 'title' => 'Konsumsi SLA', 'status_id' => $status,
+                'created_at' => '2026-11-29 08:00:00', 'closed_at' => '2026-11-30 20:00:00',
+                'payload' => json_encode(['request_type' => 'consumption', 'workflow_status' => $workflow, 'consumption_sla' => $index === 1 ? [] : $milestones]),
+            ]);
+            if ($index === 1) {
+                DB::table('approvals')->insert(['request_id' => $id, 'approver_id' => $user->id, 'status' => 'approved', 'level' => 1, 'decided_at' => '2026-11-30T09:00:00+07:00']);
+                DB::table('ticket_histories')->insert(['ticket_id' => $id, 'action' => 'Update konsumsi rapat: RECEIVED', 'created_at' => '2026-11-30T10:00:00+07:00']);
+                DB::table('attachments')->insert(['request_id' => $id, 'attachment_type' => 'accountability_bundle', 'uploaded_at' => '2026-11-30T14:00:00+07:00']);
+            }
+        }
+        $view = app(ExecutiveSummaryController::class)->index(Request::create('/bum/executive-summary', 'GET', ['date_from' => '2026-11-01', 'date_to' => '2026-11-30']));
+        $summary = $view->getData()['consumptionSlaSummary'];
+        $this->assertSame(2, $summary['ga']['completed']);
+        $this->assertSame(2, $summary['reporting']['completed']);
+        $this->assertSame(1.5, $summary['ga']['avg_hours']);
+        $this->assertSame(3.0, $summary['reporting']['avg_hours']);
     }
 
     public function test_it_builds_current_and_previous_period_metrics_from_ticket_data(): void

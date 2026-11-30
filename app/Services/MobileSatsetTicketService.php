@@ -205,7 +205,7 @@ class MobileSatsetTicketService
     {
         $path = $file->store('request-attachments/'.$ticket->id, 'public');
 
-        return Attachment::create([
+        $attachment = Attachment::create([
             'request_id' => $ticket->id,
             'uploaded_by' => $user->id,
             'file_name' => $file->getClientOriginalName(),
@@ -215,6 +215,21 @@ class MobileSatsetTicketService
             'attachment_type' => $attachmentType,
             'uploaded_at' => now(),
         ]);
+        if ($attachmentType === 'accountability_bundle' && data_get($ticket->payload, 'request_type') === 'consumption') {
+            $ticket->loadMissing(['approvals', 'histories', 'attachments']);
+            $snapshot = app(ConsumptionSlaService::class)->snapshot($ticket);
+            if ($snapshot['ga']['completed_at']) {
+                $payload = ConsumptionSlaService::stamp($ticket->payload, 'received_at', Carbon::parse($snapshot['ga']['completed_at']));
+                $payload = ConsumptionSlaService::stamp($payload, 'reported_at');
+                $payload['accountability_submitted_at'] = now()->toDateTimeString();
+                if (!in_array(data_get($payload, 'workflow_status'), ['CLOSED', 'CANCELLED'], true)) {
+                    $payload['workflow_status'] = 'ACCOUNTABILITY_SUBMITTED';
+                }
+                $ticket->update(['payload' => $payload]);
+            }
+        }
+
+        return $attachment;
     }
 
     public function canAccess(User $user, Ticket $ticket): bool
@@ -259,6 +274,7 @@ class MobileSatsetTicketService
             'title' => $ticket->title,
             'description' => $ticket->description,
             'payload' => $ticket->payload ?? [],
+            'consumption_sla' => data_get($ticket->payload, 'request_type') === 'consumption' ? app(ConsumptionSlaService::class)->snapshot($ticket) : null,
             'created_at' => optional($ticket->created_at)->toIso8601String(),
             'requester' => $this->userSummary($ticket->requester),
             'status' => $this->effectiveStatusSummary($ticket),
@@ -504,7 +520,7 @@ class MobileSatsetTicketService
             $payload['approval_threshold'] = $threshold;
             $payload['workflow_status'] = $total >= $threshold ? 'WAITING_MANAGER_APPROVAL' : 'WAITING_BUM_REVIEW';
         } elseif ($requestType === 'consumption') {
-            $payload = ConsumptionType::normalize($payload);
+            $payload = ConsumptionSlaService::initialize(ConsumptionType::normalize($payload));
             $payload['workflow_status'] = 'WAITING_MANAGER_APPROVAL';
         } elseif ($requestType === 'ga_request_finding') {
             $payload['workflow_status'] = 'WAITING_BUM_REVIEW';

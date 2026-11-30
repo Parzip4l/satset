@@ -177,6 +177,7 @@
 <div class="container py-5">
     @php
         $requestType = data_get($ticket->payload, 'request_type');
+        $consumptionSla = $requestType === 'consumption' ? app(\App\Services\ConsumptionSlaService::class)->snapshot($ticket) : null;
         $workflowStatus = data_get($ticket->payload, 'workflow_status', '-');
         $pendingApproval = $ticket->approvals->first(fn ($approval) => strtolower((string) $approval->status) === 'pending');
         $isBumRequest = in_array($requestType, ['consumption', 'atk_rtk', 'ga_request_finding', 'goods_procurement'], true);
@@ -278,6 +279,9 @@
 
     @if($requestType === 'atk_rtk' && $canProcessAtkRtk && !in_array($workflowStatus, ['HANDED_OVER', 'CLOSED', 'CANCELLED', 'REJECTED_BY_MANAGER'], true))
         @include('ticket.partials.atk-rtk-stock')
+    @endif
+    @if($requestType === 'consumption')
+        @include('ticket.partials.consumption-sla')
     @endif
 
     <div class="row g-4">
@@ -937,6 +941,11 @@
                         <div class="col-12"><input name="vendor_name" class="form-control" value="{{ data_get($ticket->payload, 'vendor_name') }}" placeholder="Vendor"></div>
                         <div class="col-6"><input type="date" name="order_date" class="form-control" value="{{ data_get($ticket->payload, 'order_date') }}"></div>
                         <div class="col-6"><input type="date" name="receipt_date" class="form-control" value="{{ data_get($ticket->payload, 'receipt_date') }}"></div>
+                        <div class="col-12">
+                            <label class="meta-label" for="consumptionReceivedAt">Waktu konsumsi diterima (WIB)</label>
+                            <input type="datetime-local" id="consumptionReceivedAt" name="consumption_received_at" class="form-control" value="{{ old('consumption_received_at', $consumptionSla['ga']['completed_at'] ? \Carbon\Carbon::parse($consumptionSla['ga']['completed_at'])->setTimezone('Asia/Jakarta')->format('Y-m-d\TH:i') : '') }}" @readonly($consumptionSla['ga']['completed_at'])>
+                            <div class="text-muted small mt-1">Dicatat saat status RECEIVED. Jika kosong, gunakan waktu update. Waktu ini mengakhiri SLA GA dan memulai SLA pelaporan.</div>
+                        </div>
                         <div class="col-6"><input type="number" min="0" name="estimated_cost" class="form-control" value="{{ data_get($ticket->payload, 'estimated_cost') }}" placeholder="Estimasi"></div>
                         <div class="col-6"><input type="number" min="0" name="actual_cost" class="form-control" value="{{ data_get($ticket->payload, 'actual_cost') }}" placeholder="Aktual"></div>
                         <div class="col-12"><textarea name="notes" class="form-control" rows="2" placeholder="Catatan order/verifikasi">{{ data_get($ticket->payload, 'notes') }}</textarea></div>

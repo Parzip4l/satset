@@ -528,6 +528,8 @@ class IntranetSatsetApprovalApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('ticket.workflow_status', 'WAITING_BUM_VERIFICATION');
 
+        $this->assertNotNull(data_get(Ticket::findOrFail($approval->request_id)->payload, 'consumption_sla.ga_started_at'));
+
         $bumApprover = User::where('email', 'bum.head@lrtjakarta.co.id')->firstOrFail();
 
         $this->assertDatabaseHas('approvals', [

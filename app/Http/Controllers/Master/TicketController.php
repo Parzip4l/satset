@@ -23,6 +23,7 @@ use App\Models\Master\Urgency;
 use App\Models\User;
 use App\Services\AtkRtkRequesterQr;
 use App\Services\ConsumableStockService;
+use App\Services\ConsumptionSlaService;
 use App\Services\GaRequestFindingReportService;
 use App\Services\LrtjSpaceMobileNotificationService;
 use App\Services\LrtjSpacePortalSignatureService;
@@ -692,7 +693,7 @@ class TicketController extends Controller
             $payload['approval_threshold'] = $threshold;
             $payload['workflow_status'] = $total >= $threshold ? 'WAITING_MANAGER_APPROVAL' : 'WAITING_BUM_REVIEW';
         } elseif ($requestType === 'consumption') {
-            $payload = ConsumptionType::normalize($payload);
+            $payload = ConsumptionSlaService::initialize(ConsumptionType::normalize($payload));
             $payload['workflow_status'] = 'WAITING_MANAGER_APPROVAL';
         } elseif ($requestType === 'ga_request_finding') {
             $payload['workflow_status'] = 'WAITING_BUM_REVIEW';
@@ -1871,10 +1872,8 @@ class TicketController extends Controller
 
     public function updateConsumptionFlow(Request $request, Ticket $ticket)
     {
-        abort_if(\App\Support\ProcurementAccess::is($ticket), 404);
-        abort_if(\App\Support\Sppd::is($ticket), 404);
+        abort_unless(data_get($ticket->payload, 'request_type') === 'consumption', 404);
         $this->ensureGaOperationAccess();
-
         $data = $request->validate([
             'workflow_status' => 'required|in:APPROVED_BY_BUM,ORDERED_TO_VENDOR,RECEIVED,WAITING_ACCOUNTABILITY,REPORTED,CLOSED,CANCELLED',
             'vendor_name' => 'nullable|string|max:150',
@@ -1882,45 +1881,49 @@ class TicketController extends Controller
             'estimated_cost' => 'nullable|numeric|min:0',
             'actual_cost' => 'nullable|numeric|min:0',
             'receipt_date' => 'nullable|date',
+            'consumption_received_at' => 'nullable|date',
             'notes' => 'nullable|string',
         ]);
-
-        $hasPendingManagerApproval = $ticket->approvals()
-            ->whereRaw('LOWER(status) = ?', ['pending'])
-            ->exists();
-
-        if ($hasPendingManagerApproval && $data['workflow_status'] !== 'CANCELLED') {
-            return back()->with('error', 'Proses konsumsi belum bisa dilanjutkan karena masih menunggu approval atasan.');
-        }
-
         $previousStatus = data_get($ticket->payload, 'workflow_status') ?: ($ticket->status->name ?? null);
-        $payload = array_merge($ticket->payload ?? [], array_filter($data, fn ($value) => $value !== null));
-        $payload['bum_updated_at'] = now()->toDateTimeString();
-        $payload['bum_updated_by'] = auth()->id();
-        $payload['bum_officer_name'] = auth()->user()?->name;
-
-        $statusName = match ($data['workflow_status']) {
-            'CLOSED', 'CANCELLED' => 'Closed',
-            default => 'In Progress',
-        };
-        $statusId = Status::where('name', $statusName)->value('id');
-        $isTerminal = in_array($data['workflow_status'], ['CLOSED', 'CANCELLED'], true);
-
-        $ticket->update(array_filter([
-            'payload' => $payload,
-            'status_id' => $statusId,
-            'resolved_at' => $isTerminal ? now() : null,
-            'closed_at' => $isTerminal ? now() : null,
-        ], fn ($value) => $value !== null));
-        if (! $isTerminal) {
-            $ticket->forceFill(['resolved_at' => null, 'closed_at' => null])->save();
-        }
-        $ticket->histories()->create([
-            'user_id' => auth()->id(),
-            'status_id' => $statusId,
-            'action' => 'Update konsumsi rapat: '.$data['workflow_status'],
-        ]);
-
+        DB::transaction(function () use ($ticket, $data) {
+            $locked = Ticket::lockForUpdate()->findOrFail($ticket->id);
+            $locked->loadMissing(['approvals', 'histories', 'attachments']);
+            if ($locked->approvals->contains(fn ($approval) => strtolower((string) $approval->status) === 'pending') && $data['workflow_status'] !== 'CANCELLED') {
+                throw ValidationException::withMessages(['workflow_status' => 'Proses konsumsi belum bisa dilanjutkan karena masih menunggu approval atasan.']);
+            }
+            $snapshot = app(ConsumptionSlaService::class)->snapshot($locked);
+            $payload = array_merge($locked->payload ?? [], array_filter(\Illuminate\Support\Arr::except($data, 'consumption_received_at'), fn ($value) => $value !== null));
+            if ($data['workflow_status'] === 'RECEIVED' && !$snapshot['ga']['completed_at']) {
+                $receivedAt = !empty($data['consumption_received_at']) ? Carbon::parse($data['consumption_received_at'], 'Asia/Jakarta') : now();
+                $start = $snapshot['ga']['started_at'] ? Carbon::parse($snapshot['ga']['started_at']) : $locked->created_at;
+                if ($receivedAt->isFuture() || $receivedAt->lessThan($start)) {
+                    throw ValidationException::withMessages(['consumption_received_at' => 'Waktu diterima harus setelah approval atasan dan tidak boleh di masa depan.']);
+                }
+                if ($snapshot['ga']['started_at']) {
+                    $payload = ConsumptionSlaService::stamp($payload, 'ga_started_at', Carbon::parse($snapshot['ga']['started_at']));
+                }
+                $payload = ConsumptionSlaService::stamp($payload, 'received_at', $receivedAt);
+                $payload['receipt_date'] ??= $receivedAt->copy()->setTimezone('Asia/Jakarta')->toDateString();
+            }
+            if ($data['workflow_status'] === 'REPORTED') {
+                $received = data_get($payload, 'consumption_sla.received_at') ?: $snapshot['ga']['completed_at'];
+                if (!$received) {
+                    throw ValidationException::withMessages(['workflow_status' => 'Catat konsumsi diterima (RECEIVED) terlebih dahulu sebelum menyelesaikan pelaporan.']);
+                }
+                $payload = ConsumptionSlaService::stamp($payload, 'received_at', Carbon::parse($received));
+                $payload = ConsumptionSlaService::stamp($payload, 'reported_at');
+            }
+            if ($data['workflow_status'] === 'CANCELLED') {
+                $payload = ConsumptionSlaService::stamp($payload, 'cancelled_at');
+            }
+            $payload['bum_updated_at'] = now()->toDateTimeString();
+            $payload['bum_updated_by'] = auth()->id();
+            $payload['bum_officer_name'] = auth()->user()?->name;
+            $terminal = in_array($data['workflow_status'], ['CLOSED', 'CANCELLED'], true);
+            $statusId = Status::where('name', $terminal ? 'Closed' : 'In Progress')->value('id');
+            $locked->update(array_merge(['payload' => $payload, 'resolved_at' => $terminal ? now() : null, 'closed_at' => $terminal ? now() : null], $statusId ? ['status_id' => $statusId] : []));
+            $locked->histories()->create(['user_id' => auth()->id(), 'status_id' => $statusId, 'action' => 'Update konsumsi rapat: '.$data['workflow_status']]);
+        });
         $this->mobileNotifications()->notifyTicketStatusChanged($ticket->fresh(['requester', 'status']), auth()->user(), $previousStatus);
 
         return back()->with('success', 'Status konsumsi rapat berhasil diperbarui.');
@@ -1960,6 +1963,7 @@ class TicketController extends Controller
             }
 
             $payload = $lockedTicket->payload ?? [];
+            $payload = ConsumptionSlaService::reopen($payload);
             $payload['workflow_status'] = 'REOPENED';
             $payload['reopened_at'] = now()->toDateTimeString();
             $payload['reopened_by'] = auth()->id();
@@ -2169,29 +2173,29 @@ class TicketController extends Controller
 
     public function uploadConsumptionEvidence(Request $request, Ticket $ticket)
     {
-        abort_if(\App\Support\ProcurementAccess::is($ticket), 404);
-        abort_if(\App\Support\Sppd::is($ticket), 404);
-
-        if ((int) $ticket->requester_id !== (int) $request->user()?->id && ! GaAccess::allowed($request->user())) {
+        abort_unless(data_get($ticket->payload, 'request_type') === 'consumption', 404);
+        if ((int) $ticket->requester_id !== (int) $request->user()?->id && !GaAccess::allowed($request->user())) {
             abort(403, 'Pertanggungjawaban hanya dapat diupload oleh requester atau tim GA.');
         }
-
-        $request->validate([
-            'accountability_bundle_file' => 'required|file|mimes:pdf,zip,rar|max:20480',
-        ]);
-
-        $this->storeRequestAttachment($request, $ticket, 'accountability_bundle_file', 'accountability_bundle');
-
-        $payload = $ticket->payload ?? [];
-        $previousStatus = data_get($payload, 'workflow_status') ?: ($ticket->status->name ?? null);
-        $payload['workflow_status'] = 'ACCOUNTABILITY_SUBMITTED';
-        $payload['accountability_submitted_at'] = now()->toDateTimeString();
-        $ticket->update(['payload' => $payload]);
-        $ticket->histories()->create([
-            'user_id' => auth()->id(),
-            'action' => 'Pertanggungjawaban konsumsi rapat diupload.',
-        ]);
-
+        $request->validate(['accountability_bundle_file' => 'required|file|mimes:pdf,zip,rar|max:20480']);
+        $previousStatus = data_get($ticket->payload, 'workflow_status') ?: ($ticket->status->name ?? null);
+        DB::transaction(function () use ($ticket, $request) {
+            $locked = Ticket::lockForUpdate()->findOrFail($ticket->id);
+            $locked->loadMissing(['approvals', 'histories', 'attachments']);
+            $snapshot = app(ConsumptionSlaService::class)->snapshot($locked);
+            $this->storeRequestAttachment($request, $locked, 'accountability_bundle_file', 'accountability_bundle');
+            $payload = $locked->payload ?? [];
+            $payload['accountability_submitted_at'] = now()->toDateTimeString();
+            if ($snapshot['ga']['completed_at']) {
+                $payload = ConsumptionSlaService::stamp($payload, 'received_at', Carbon::parse($snapshot['ga']['completed_at']));
+                $payload = ConsumptionSlaService::stamp($payload, 'reported_at');
+                if (!in_array(data_get($payload, 'workflow_status'), ['CLOSED', 'CANCELLED'], true)) {
+                    $payload['workflow_status'] = 'ACCOUNTABILITY_SUBMITTED';
+                }
+            }
+            $locked->update(['payload' => $payload]);
+            $locked->histories()->create(['user_id' => auth()->id(), 'action' => 'Pertanggungjawaban konsumsi rapat diupload.']);
+        });
         $this->mobileNotifications()->notifyTicketStatusChanged($ticket->fresh(['requester', 'status']), auth()->user(), $previousStatus);
 
         return back()->with('success', 'Evidence pertanggungjawaban berhasil diupload.');
