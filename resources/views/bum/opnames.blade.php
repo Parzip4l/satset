@@ -202,7 +202,15 @@
     @endphp
 
     @if(session('success'))
-        <div class="alert alert-success border-0 shadow-sm rounded-3">{{ session('success') }}</div>
+        <div class="alert alert-success border-0 shadow-sm rounded-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <span>{{ session('success') }}</span>
+            @if(session('opname_report_id'))
+                <a href="{{ route('bum.opnames.report', session('opname_report_id')) }}" class="btn btn-primary opname-btn"><i class="bi bi-download me-1"></i>Unduh Laporan PDF</a>
+            @endif
+        </div>
+    @endif
+    @if(session('error'))
+        <div class="alert alert-danger border-0 shadow-sm rounded-3">{{ session('error') }}</div>
     @endif
     @if($errors->any())
         <div class="alert alert-danger border-0 shadow-sm rounded-3">{{ $errors->first() }}</div>
@@ -222,11 +230,18 @@
     </div>
 
     <div class="opname-card">
-        <div class="opname-section-head">
+        <div class="opname-section-head flex-wrap">
             <div>
                 <div class="opname-section-title">Riwayat Opname</div>
                 <div class="muted-text small">Daftar periode opname dan jumlah item yang sudah dihitung.</div>
             </div>
+            <form method="GET" action="{{ route('bum.opnames.report-period') }}" class="d-flex flex-wrap align-items-end gap-2">
+                <div>
+                    <label for="opnameReportPeriod" class="form-label small mb-1">Periode laporan</label>
+                    <input type="month" id="opnameReportPeriod" name="period" value="{{ old('period', now()->format('Y-m')) }}" class="form-control" required>
+                </div>
+                <button type="submit" class="btn btn-outline-primary opname-btn"><i class="bi bi-download me-1"></i>Unduh Rekap Bulanan</button>
+            </form>
         </div>
         <div class="table-responsive opname-table">
             <table class="table table-hover align-middle mb-0">
@@ -237,6 +252,7 @@
                         <th class="text-end">Item</th>
                         <th>Catatan</th>
                         <th><a href="{{ $sortLink('created_at') }}" class="text-dark text-decoration-none">Dibuat <i class="bi {{ $sortIcon('created_at') }}"></i></a></th>
+                        <th>Laporan</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -247,10 +263,17 @@
                             <td class="text-end">{{ $opname->items->count() }}</td>
                             <td class="wrap">{{ $opname->notes ?: '-' }}</td>
                             <td>{{ $opname->created_at->format('d M Y') }}</td>
+                            <td>
+                                @if($opname->status === 'CLOSED')
+                                    <a href="{{ route('bum.opnames.report', $opname) }}" class="btn btn-sm btn-outline-primary opname-btn"><i class="bi bi-file-earmark-pdf me-1"></i>Unduh PDF</a>
+                                @else
+                                    <span class="text-muted small">Belum selesai</span>
+                                @endif
+                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="text-center text-muted py-4">Belum ada stock opname.</td>
+                            <td colspan="6" class="text-center text-muted py-4">Belum ada stock opname.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -273,7 +296,7 @@
                 <div class="modal-header align-items-start">
                     <div>
                         <h5 class="modal-title" id="createOpnameModalLabel">Input Stock Opname</h5>
-                        <div class="text-muted small">Simpan satu item, lalu form tetap siap untuk item berikutnya.</div>
+                        <div class="text-muted small">Simpan hasil pemeriksaan, lalu unduh laporan opname.</div>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
@@ -331,7 +354,7 @@
                     </div>
                 </div>
                 <div class="modal-footer d-flex flex-column flex-md-row gap-2">
-                    <button class="btn btn-primary opname-btn flex-fill">Simpan & Input Item Lagi</button>
+                    <button class="btn btn-primary opname-btn flex-fill">Simpan Opname</button>
                     <button type="button" class="btn btn-light border opname-btn" data-bs-dismiss="modal">Tutup</button>
                 </div>
             </form>

@@ -236,6 +236,8 @@ Route::group(['prefix' => '/', 'middleware' => 'auth'], function () {
         Route::post('/receivings/{receiving}/receive', [BumInventoryController::class, 'receive'])->name('receivings.receive');
         Route::get('/opnames', [BumInventoryController::class, 'opnames'])->name('opnames');
         Route::post('/opnames', [BumInventoryController::class, 'storeOpname'])->name('opnames.store');
+        Route::get('/opnames/report', [BumInventoryController::class, 'downloadOpnamePeriodReport'])->name('opnames.report-period');
+        Route::get('/opnames/{opname}/report', [BumInventoryController::class, 'downloadOpnameReport'])->name('opnames.report');
         Route::get('/reports', [BumInventoryController::class, 'reports'])->name('reports');
     });
     Route::post('/mail/test-email', [App\Http\Controllers\Master\TicketController::class, 'sendTestEmail'])

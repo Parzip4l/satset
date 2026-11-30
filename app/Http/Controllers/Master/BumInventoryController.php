@@ -12,6 +12,7 @@ use App\Models\Master\StockOpname;
 use App\Models\Master\Ticket;
 use App\Services\ConsumableItemImportService;
 use App\Services\ConsumableStockService;
+use App\Services\StockOpnameReportService;
 use App\Support\TicketAccess;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -697,7 +698,7 @@ class BumInventoryController extends Controller
             'items.*.notes' => 'nullable|string',
         ]);
 
-        DB::transaction(function () use ($data, $stockService) {
+        $opname = DB::transaction(function () use ($data, $stockService) {
             $opname = StockOpname::create([
                 'period' => $data['period'],
                 'status' => 'CLOSED',
@@ -731,11 +732,38 @@ class BumInventoryController extends Controller
                     }
                 }
             }
+
+            return $opname;
         });
 
         return redirect()
-            ->route('bum.opnames', ['create' => 1])
-            ->with('success', 'Stock opname ditutup dan adjustment tercatat. Silakan input item berikutnya jika ada.');
+            ->route('bum.opnames')
+            ->with('success', 'Stock opname selesai dan adjustment tercatat. Laporan hasil opname sudah dapat diunduh.')
+            ->with('opname_report_id', $opname->id);
+    }
+
+    public function downloadOpnameReport(StockOpname $opname, StockOpnameReportService $reportService)
+    {
+        abort_unless($opname->status === 'CLOSED', 404, 'Laporan tersedia setelah stock opname selesai.');
+
+        return response($reportService->make(new \Illuminate\Database\Eloquent\Collection([$opname]), $opname->period), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="stock-opname-'.$opname->period.'-'.$opname->id.'.pdf"',
+        ]);
+    }
+
+    public function downloadOpnamePeriodReport(Request $request, StockOpnameReportService $reportService)
+    {
+        $data = $request->validate(['period' => 'required|date_format:Y-m']);
+        $opnames = StockOpname::where('period', $data['period'])->where('status', 'CLOSED')->orderBy('id')->get();
+        if ($opnames->isEmpty()) {
+            return back()->with('error', 'Belum ada stock opname selesai pada periode '.$data['period'].'.');
+        }
+
+        return response($reportService->make($opnames, $data['period']), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="rekap-stock-opname-'.$data['period'].'.pdf"',
+        ]);
     }
 
     public function reports(Request $request)
