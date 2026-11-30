@@ -28,52 +28,82 @@
             <p class="text-muted mb-0">Pindahkan stok Gudang Besar ke Gudang Kecil tanpa membuat permintaan ATK/RTK.</p>
         </div>
         <div class="bum-action-row">
+            @if($returnTicket)
+                <a href="{{ route('ticket.show', $returnTicket) }}" class="btn btn-light border">Kembali ke Permintaan</a>
+            @endif
             <a href="{{ route('ticket.atk-rtk.warehouse') }}" class="btn btn-light border">Proses Gudang</a>
             <a href="{{ route('bum.stock-card') }}" class="btn btn-outline-primary">Stock Card</a>
         </div>
     </div>
+
+    @if($returnTicket)
+        <div class="alert alert-info">Pengisian stok untuk permintaan <strong>{{ $returnTicket->ticket_no }}</strong>. Setelah transfer disimpan, Anda akan kembali ke detail permintaan dengan stok terbaru.</div>
+    @endif
 
     <div class="card border mb-4">
         <div class="card-header bg-white"><h5 class="mb-0">Transfer Baru</h5></div>
         <div class="card-body">
             <form method="POST" action="{{ route('bum.transfers.store') }}" id="warehouseTransferForm" class="row g-3">
                 @csrf
-                <div class="col-md-8">
-                    <label class="form-label" for="transferItem">Barang <span class="text-danger">*</span></label>
-                    <select class="form-select" name="item_id" id="transferItem" required>
-                        <option value="">Pilih barang</option>
-                        @foreach($items->where('is_active', true) as $item)
-                            <option value="{{ $item->id }}"
-                                data-big-stock="{{ $item->current_stock }}" data-small-stock="{{ $item->small_stock }}"
-                                data-large-uom="{{ $item->large_uom }}" data-small-uom="{{ $item->small_uom }}"
-                                data-conversion="{{ max(1, $item->conversion_qty) }}"
-                                @selected((string) old('item_id', request('item_id')) === (string) $item->id)>
-                                {{ $item->code }} — {{ $item->name }} ({{ $item->category }})
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label" for="transferQty">Jumlah dari Gudang Besar <span class="text-danger">*</span></label>
-                    <div class="input-group">
-                        <input type="number" class="form-control" name="large_qty" id="transferQty" min="1" step="1" value="{{ old('large_qty', 1) }}" required>
-                        <span class="input-group-text" id="transferLargeUom">Satuan besar</span>
-                    </div>
-                </div>
+                @if($returnTicket)
+                    <input type="hidden" name="return_ticket_id" value="{{ $returnTicket->id }}">
+                @endif
                 <div class="col-12">
-                    <div class="bg-light border rounded p-3" id="transferPreview" aria-live="polite">Pilih barang untuk melihat stok dan konversi satuan.</div>
+                    <label class="form-label" for="transferItemSearch">Pilih barang untuk ditransfer</label>
+                    <input type="search" class="form-control mb-2" id="transferItemSearch" placeholder="Cari kode atau nama barang" aria-controls="transferItemPicker">
+                    <div id="transferItemPicker" class="border rounded p-2" style="max-height:220px; overflow-y:auto;">
+                        @forelse($items->where('is_active', true) as $item)
+                            <label class="d-flex align-items-start gap-2 p-2 rounded" data-transfer-choice>
+                                <input type="checkbox" class="form-check-input flex-shrink-0" value="{{ $item->id }}" data-transfer-pick
+                                    data-name="{{ $item->name }}" data-code="{{ $item->code }}"
+                                    data-big-stock="{{ $item->current_stock }}" data-small-stock="{{ $item->small_stock }}"
+                                    data-large-uom="{{ $item->large_uom }}" data-small-uom="{{ $item->small_uom }}"
+                                    data-conversion="{{ max(1, $item->conversion_qty) }}" @disabled($item->current_stock <= 0)>
+                                <span><strong>{{ $item->code }} — {{ $item->name }}</strong>
+                                    <span class="d-block small {{ $item->current_stock <= 0 ? 'text-danger' : 'text-muted' }}">Gudang Besar: {{ number_format($item->current_stock) }} {{ $item->large_uom }}{{ $item->current_stock <= 0 ? ' · Stok kosong' : '' }}</span>
+                                </span>
+                            </label>
+                        @empty
+                            <div class="text-muted p-2">Belum ada barang aktif.</div>
+                        @endforelse
+                        <div class="text-muted p-2" id="transferSearchEmpty" hidden>Barang tidak ditemukan.</div>
+                    </div>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+                        <span class="text-muted small" id="transferItemCount" aria-live="polite">0 barang dalam transfer</span>
+                        <button type="button" class="btn btn-outline-primary" id="addTransferItems" disabled><i class="bi bi-plus-lg me-1"></i>Tambahkan Pilihan</button>
+                    </div>
+                    <div class="form-text">Centang beberapa barang, tambahkan ke daftar, lalu isi jumlah masing-masing. Maksimal 100 barang per transfer.</div>
+                </div>
+                @php
+                    $initialRows = old('items');
+                    if ($initialRows === null) {
+                        $initialItemId = old('item_id', request('item_id'));
+                        $initialRows = $initialItemId ? [['item_id' => $initialItemId, 'large_qty' => old('large_qty', request('large_qty', 1))]] : [];
+                    }
+                @endphp
+                <div class="col-12 d-grid gap-3" id="transferItems">
+                    @foreach($initialRows as $index => $row)
+                        @include('bum.partials.transfer-item-row', ['index' => $index, 'row' => $row, 'isTemplate' => false])
+                    @endforeach
+                </div>
+                <div class="col-12" id="transferItemsEmpty">
+                    <div class="border rounded-3 text-muted text-center p-4">Belum ada barang. Centang barang di atas, lalu klik Tambahkan Pilihan.</div>
                 </div>
                 <div class="col-12">
                     <label class="form-label" for="transferNotes">Catatan <span class="text-muted">(opsional)</span></label>
                     <textarea class="form-control" name="notes" id="transferNotes" rows="2" maxlength="500" placeholder="Contoh: Pengisian stok untuk kebutuhan operasional OB/OG">{{ old('notes') }}</textarea>
                 </div>
                 <div class="col-12 d-flex flex-wrap align-items-center gap-3">
-                    <button class="btn btn-primary" type="submit" id="transferSubmit" disabled><i class="bi bi-arrow-left-right me-1"></i>Simpan Transfer</button>
-                    <span class="text-muted small">Stok kedua gudang dan histori diperbarui saat transfer disimpan.</span>
+                    <button class="btn btn-primary" type="submit" id="transferSubmit" disabled><i class="bi bi-arrow-left-right me-1"></i>Simpan Semua Transfer</button>
+                    <span class="text-muted small">Semua barang disimpan sekaligus. Jika salah satu stok tidak cukup, seluruh transfer dibatalkan.</span>
                 </div>
             </form>
         </div>
     </div>
+
+    <template id="transferItemTemplate">
+        @include('bum.partials.transfer-item-row', ['index' => '__INDEX__', 'row' => [], 'isTemplate' => true])
+    </template>
 
     <div class="card border" id="transfer-history">
         <div class="card-header bg-white"><h5 class="mb-0">Histori Transfer</h5></div>
@@ -134,37 +164,103 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const form = document.getElementById('warehouseTransferForm');
-    const item = document.getElementById('transferItem');
-    const quantity = document.getElementById('transferQty');
-    const preview = document.getElementById('transferPreview');
+    const container = document.getElementById('transferItems');
+    const choices = Array.from(document.querySelectorAll('[data-transfer-pick]'));
+    const metadata = new Map(choices.map(choice => [choice.value, choice.dataset]));
     const submit = document.getElementById('transferSubmit');
-    function updatePreview() {
-        const selected = item.selectedOptions[0];
-        submit.disabled = true;
-        quantity.setCustomValidity('');
-        if (!selected.value) {
-            preview.textContent = 'Pilih barang untuk melihat stok dan konversi satuan.';
-            document.getElementById('transferLargeUom').textContent = 'Satuan besar';
-            quantity.removeAttribute('max');
-            return;
-        }
-        const stock = Number(selected.dataset.bigStock);
-        const smallStock = Number(selected.dataset.smallStock);
-        const conversion = Number(selected.dataset.conversion);
-        const qty = Number(quantity.value);
-        const valid = Number.isInteger(qty) && qty > 0 && qty <= stock && smallStock + qty * conversion <= 2147483647;
-        document.getElementById('transferLargeUom').textContent = selected.dataset.largeUom;
-        quantity.max = stock;
-        preview.textContent = `Stok: Gudang Besar ${stock.toLocaleString('id-ID')} ${selected.dataset.largeUom}, Gudang Kecil ${smallStock.toLocaleString('id-ID')} ${selected.dataset.smallUom}. `
-            + `Konversi: 1 ${selected.dataset.largeUom} = ${conversion.toLocaleString('id-ID')} ${selected.dataset.smallUom}. `
-            + (valid ? `Setelah transfer: Gudang Besar ${(stock - qty).toLocaleString('id-ID')} ${selected.dataset.largeUom}, Gudang Kecil ${(smallStock + qty * conversion).toLocaleString('id-ID')} ${selected.dataset.smallUom}.` : 'Masukkan jumlah bulat yang tersedia di Gudang Besar dan sesuai kapasitas stok.');
-        if (!valid) quantity.setCustomValidity('Periksa jumlah transfer dan stok Gudang Besar.');
-        submit.disabled = !valid;
+    const add = document.getElementById('addTransferItems');
+    const count = document.getElementById('transferItemCount');
+    let nextIndex = Math.max(-1, ...Array.from(container.querySelectorAll('[data-transfer-row]'), row => Number(row.dataset.index))) + 1;
+
+    function updateRows() {
+        const rows = Array.from(container.querySelectorAll('[data-transfer-row]'));
+        const used = new Set();
+        let allValid = rows.length > 0 && rows.length <= 100;
+        rows.forEach(row => {
+            const id = row.querySelector('[data-transfer-item]').value;
+            const meta = metadata.get(id);
+            const qtyInput = row.querySelector('[data-transfer-qty]');
+            const preview = row.querySelector('[data-transfer-preview]');
+            qtyInput.setCustomValidity('');
+            if (!meta) {
+                preview.textContent = 'Barang tidak aktif atau tidak tersedia. Hapus barang ini untuk melanjutkan.';
+                qtyInput.setCustomValidity('Barang tidak tersedia.');
+                allValid = false;
+                return;
+            }
+            const stock = Number(meta.bigStock);
+            const small = Number(meta.smallStock);
+            const conversion = Number(meta.conversion);
+            const qty = Number(qtyInput.value);
+            const valid = !used.has(id) && Number.isInteger(qty) && qty > 0 && qty <= stock && small + qty * conversion <= 2147483647;
+            used.add(id);
+            qtyInput.max = stock;
+            row.querySelector('[data-transfer-name]').textContent = meta.name;
+            row.querySelector('[data-transfer-code]').textContent = meta.code;
+            row.querySelector('[data-transfer-uom]').textContent = meta.largeUom;
+            preview.textContent = `Stok: Gudang Besar ${stock.toLocaleString('id-ID')} ${meta.largeUom}, Gudang Kecil ${small.toLocaleString('id-ID')} ${meta.smallUom}. `
+                + `Konversi: 1 ${meta.largeUom} = ${conversion.toLocaleString('id-ID')} ${meta.smallUom}. `
+                + (valid ? `Setelah transfer: Gudang Besar ${(stock - qty).toLocaleString('id-ID')} ${meta.largeUom}, Gudang Kecil ${(small + qty * conversion).toLocaleString('id-ID')} ${meta.smallUom}.` : 'Periksa jumlah dan ketersediaan stok barang ini.');
+            preview.classList.toggle('text-danger', !valid);
+            if (!valid) qtyInput.setCustomValidity('Periksa jumlah, stok, atau barang duplikat.');
+            allValid = allValid && valid;
+        });
+        choices.forEach(choice => {
+            choice.disabled = used.has(choice.value) || Number(choice.dataset.bigStock) <= 0 || rows.length >= 100;
+            if (choice.disabled) choice.checked = false;
+        });
+        document.getElementById('transferItemsEmpty').hidden = rows.length > 0;
+        count.textContent = `${rows.length} barang dalam transfer`;
+        submit.disabled = !allValid;
+        updateAdd();
     }
-    item.addEventListener('change', updatePreview);
-    quantity.addEventListener('input', updatePreview);
+    function updateAdd() {
+        const selected = choices.filter(choice => choice.checked && !choice.disabled).length;
+        add.disabled = selected === 0;
+        add.textContent = selected ? `Tambahkan ${selected} Barang` : 'Tambahkan Pilihan';
+    }
+    document.getElementById('transferItemPicker').addEventListener('change', updateAdd);
+    document.getElementById('transferItemSearch').addEventListener('input', function () {
+        const search = this.value.trim().toLocaleLowerCase('id-ID');
+        let visible = 0;
+        choices.forEach(choice => {
+            const label = choice.closest('[data-transfer-choice]');
+            const matches = `${choice.dataset.code} ${choice.dataset.name}`.toLocaleLowerCase('id-ID').includes(search);
+            label.hidden = !matches;
+            label.classList.toggle('d-flex', matches);
+            if (matches) visible++;
+        });
+        document.getElementById('transferSearchEmpty').hidden = visible > 0;
+    });
+    add.addEventListener('click', function () {
+        let remaining = 100 - container.querySelectorAll('[data-transfer-row]').length;
+        choices.filter(choice => choice.checked && !choice.disabled).forEach(choice => {
+            if (remaining-- <= 0) return;
+            const fragment = document.getElementById('transferItemTemplate').content.cloneNode(true);
+            const row = fragment.querySelector('[data-transfer-row]');
+            const index = nextIndex++;
+            row.dataset.index = index;
+            row.querySelectorAll('[data-name]').forEach(field => {
+                field.name = field.dataset.name.replace('__INDEX__', index);
+                field.removeAttribute('data-name');
+            });
+            row.querySelectorAll('[id]').forEach(field => { field.id = field.id.replace('__INDEX__', index); });
+            row.querySelectorAll('label[for]').forEach(label => { label.htmlFor = label.htmlFor.replace('__INDEX__', index); });
+            row.querySelector('[data-transfer-item]').value = choice.value;
+            container.appendChild(fragment);
+            choice.checked = false;
+        });
+        updateRows();
+    });
+    container.addEventListener('input', updateRows);
+    container.addEventListener('click', function (event) {
+        const remove = event.target.closest('[data-remove-transfer]');
+        if (!remove) return;
+        remove.closest('[data-transfer-row]').remove();
+        updateRows();
+    });
     form.addEventListener('submit', function () { submit.disabled = true; });
-    updatePreview();
+    updateRows();
 });
 </script>
 @endsection

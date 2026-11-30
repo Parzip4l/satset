@@ -161,6 +161,15 @@
         .select2-container--bootstrap-5 .select2-selection--single .select2-selection__rendered {
             line-height: 2!important;
         }
+
+        #atk-stock, #atk-rtk-process { scroll-margin-top: 100px; }
+        .atk-stock-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+        .atk-stock-item { display: flex; flex-direction: column; gap: .75rem; min-width: 0; padding: 1rem; border: 1px solid var(--border-color); border-radius: 12px; overflow-wrap: anywhere; }
+        .atk-stock-item-attention { border-color: #f5b4b4; background: #fffafa; }
+        .atk-stock-balances { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; padding: .75rem; background: #f8fafc; border-radius: 8px; }
+        .atk-stock-action { white-space: normal; }
+        @media (min-width: 768px) { .atk-stock-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (min-width: 1200px) { .atk-stock-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     </style>
 @endsection
 
@@ -266,6 +275,10 @@
             <i class="bi bi-arrow-left me-1"></i> Kembali
         </a>
     </div>
+
+    @if($requestType === 'atk_rtk' && $canProcessAtkRtk && !in_array($workflowStatus, ['HANDED_OVER', 'CLOSED', 'CANCELLED', 'REJECTED_BY_MANAGER'], true))
+        @include('ticket.partials.atk-rtk-stock')
+    @endif
 
     <div class="row g-4">
         
@@ -796,7 +809,7 @@
             @endif
 
             @if($requestType === 'atk_rtk')
-            <div class="card-clean">
+            <div class="card-clean" id="atk-rtk-process">
                 <div class="card-header-clean">
                     <span class="header-title"><i class="bi bi-box-seam text-danger"></i> Proses ATK/RTK</span>
                     <span class="badge bg-light text-dark border">{{ $workflowStatus }}</span>
@@ -808,10 +821,10 @@
                         <div class="col-12">
                             <label class="meta-label">Review BUM</label>
                             <select name="workflow_status" class="form-select">
-                                <option value="STOCK_CHECKED">Stock Checked</option>
-                                <option value="WAITING_PROCUREMENT">Waiting Procurement</option>
-                                <option value="READY_TO_HANDOVER">Ready To Handover</option>
-                                <option value="CANCELLED">Cancelled</option>
+                                <option value="STOCK_CHECKED" @selected($workflowStatus === 'STOCK_CHECKED')>Stock Checked</option>
+                                <option value="WAITING_PROCUREMENT" @selected($workflowStatus === 'WAITING_PROCUREMENT')>Waiting Procurement</option>
+                                <option value="READY_TO_HANDOVER" @selected($workflowStatus === 'READY_TO_HANDOVER')>Ready To Handover</option>
+                                <option value="CANCELLED" @selected($workflowStatus === 'CANCELLED')>Cancelled</option>
                             </select>
                         </div>
                         <div class="col-12"><input type="number" min="0" name="approved_qty" class="form-control" value="{{ data_get($ticket->payload, 'approved_qty', data_get($ticket->payload, 'quantity')) }}" placeholder="Qty approved"></div>
@@ -820,54 +833,9 @@
                     </form>
 
                     @if(!empty(data_get($ticket->payload, 'items')))
-                        <div class="border rounded-3 mb-4 overflow-hidden">
-                            <div class="table-responsive">
-                                <table class="table mb-0 align-middle">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th>Barang</th>
-                                            <th class="text-end">Diminta</th>
-                                            <th class="text-end">Gudang Kecil</th>
-                                            <th class="text-end">Gudang Besar</th>
-                                            <th class="text-end">Rekomendasi</th>
-                                            <th class="text-end">Aksi</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach(data_get($ticket->payload, 'items', []) as $row)
-                                            @php
-                                                $stockItem = $consumableItems->firstWhere('id', data_get($row, 'item_id'));
-                                                $requestedQty = (int) data_get($row, 'quantity', 0);
-                                                $smallStock = (int) ($stockItem->small_stock ?? 0);
-                                                $bigStock = (int) ($stockItem->current_stock ?? 0);
-                                                $conversionQty = max(1, (int) ($stockItem->conversion_qty ?? data_get($row, 'conversion_qty', 1)));
-                                                $shortage = max(0, $requestedQty - $smallStock);
-                                                $recommendedLargeQty = $shortage > 0 ? (int) ceil($shortage / $conversionQty) : 0;
-                                            @endphp
-                                            <tr>
-                                                <td>
-                                                    <div class="fw-semibold">{{ data_get($row, 'item_name') }}</div>
-                                                    <div class="text-muted small">1 {{ $stockItem->large_uom ?? data_get($row, 'large_uom') }} = {{ $conversionQty }} {{ $stockItem->small_uom ?? data_get($row, 'small_uom') }}</div>
-                                                </td>
-                                                <td class="text-end">{{ number_format($requestedQty) }} {{ $stockItem->small_uom ?? data_get($row, 'small_uom') }}</td>
-                                                <td class="text-end">{{ number_format($smallStock) }} {{ $stockItem->small_uom ?? data_get($row, 'small_uom') }}</td>
-                                                <td class="text-end">{{ number_format($bigStock) }} {{ $stockItem->large_uom ?? data_get($row, 'large_uom') }}</td>
-                                                <td class="text-end">{{ $recommendedLargeQty ? number_format($recommendedLargeQty) . ' ' . ($stockItem->large_uom ?? data_get($row, 'large_uom')) : 'Cukup' }}</td>
-                                                <td class="text-end">
-                                                    @if($recommendedLargeQty > 0 && $bigStock > 0)
-                                                        <a href="{{ route('bum.transfers', ['item_id' => data_get($row, 'item_id')]) }}" class="btn btn-sm btn-outline-danger">Buka Transfer Gudang</a>
-                                                    @elseif($recommendedLargeQty > 0)
-                                                        <span class="badge bg-danger-subtle text-danger">Gudang Besar kosong</span>
-                                                    @else
-                                                        <span class="badge bg-success-subtle text-success">Siap</span>
-                                                    @endif
-                                                </td>
-                                            </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
+                        @if(!in_array($workflowStatus, ['HANDED_OVER', 'CLOSED', 'CANCELLED', 'REJECTED_BY_MANAGER'], true))
+                            <a href="#atk-stock" class="btn btn-light border w-100 mb-3"><i class="bi bi-boxes me-1"></i>Lihat Stok & Ambil dari Gudang Besar</a>
+                        @endif
                         <form action="{{ route('ticket.atk-rtk.handover', $ticket) }}" method="POST" enctype="multipart/form-data" class="row g-2">
                             @csrf
                             <div class="col-12"><input name="received_by" class="form-control" value="{{ $ticket->requester->name ?? '' }}" placeholder="Diterima oleh" required></div>

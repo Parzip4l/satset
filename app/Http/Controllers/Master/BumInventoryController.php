@@ -12,11 +12,13 @@ use App\Models\Master\StockOpname;
 use App\Models\Master\Ticket;
 use App\Services\ConsumableItemImportService;
 use App\Services\ConsumableStockService;
+use App\Support\TicketAccess;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Throwable;
 
@@ -424,8 +426,11 @@ class BumInventoryController extends Controller
             'item_id' => 'nullable|integer|exists:consumable_items,id',
             'date_from' => 'nullable|date_format:Y-m-d',
             'date_to' => 'nullable|date_format:Y-m-d|after_or_equal:date_from',
+            'large_qty' => 'nullable|integer|min:1|max:2147483647',
+            'return_ticket_id' => 'nullable|integer|exists:requests,id',
         ]);
 
+        $returnTicket = $this->transferReturnTicket($filters['return_ticket_id'] ?? null);
         $items = ConsumableItem::orderBy('name')->get();
         $transfers = StockMovement::with(['item', 'creator', 'transferReceipt'])
             ->where('reference_type', 'warehouse_transfer')
@@ -437,41 +442,62 @@ class BumInventoryController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        return view('bum.transfers', compact('items', 'transfers'));
+        return view('bum.transfers', compact('items', 'transfers', 'returnTicket'));
     }
 
     public function storeTransfer(Request $request, ConsumableStockService $stockService)
     {
-        $data = $request->validate([
+        $isSingleItem = !$request->has('items');
+        $itemRules = $isSingleItem ? [
             'item_id' => ['required', 'integer', Rule::exists('consumable_items', 'id')->where('is_active', true)],
             'large_qty' => 'required|integer|min:1|max:2147483647',
+        ] : [
+            'items' => 'required|array|min:1|max:100',
+            'items.*.item_id' => ['required', 'integer', 'distinct', Rule::exists('consumable_items', 'id')->where('is_active', true)],
+            'items.*.large_qty' => 'required|integer|min:1|max:2147483647',
+        ];
+        $data = $request->validate(array_merge($itemRules, [
             'notes' => 'nullable|string|max:500',
-        ]);
+            'return_ticket_id' => 'nullable|integer|exists:requests,id',
+        ]));
 
-        try {
-            $transfer = DB::transaction(function () use ($data, $stockService, $request) {
-                $item = ConsumableItem::where('is_active', true)->lockForUpdate()->findOrFail($data['item_id']);
-                [$out, $in] = $stockService->transferBigToSmall(
-                    $item,
-                    (int) $data['large_qty'],
-                    'warehouse_transfer',
-                    null,
-                    $data['notes'] ?? null,
-                    $request->user()->id
-                );
+        $returnTicket = $this->transferReturnTicket($data['return_ticket_id'] ?? null);
+        $rows = $isSingleItem ? [['item_id' => $data['item_id'], 'large_qty' => $data['large_qty']]] : $data['items'];
 
-                // Both warehouse entries share one permanent transfer reference.
+        $transfers = DB::transaction(function () use ($data, $rows, $isSingleItem, $stockService, $request, $returnTicket) {
+            $transfers = collect();
+            // Lock items in a consistent order when concurrent transfers overlap.
+            foreach (collect($rows)->sortBy('item_id') as $index => $row) {
+                $item = ConsumableItem::where('is_active', true)->lockForUpdate()->findOrFail($row['item_id']);
+                try {
+                    [$out, $in] = $stockService->transferBigToSmall(
+                        $item,
+                        (int) $row['large_qty'],
+                        'warehouse_transfer',
+                        null,
+                        $data['notes'] ?? ($returnTicket ? 'Pengisian stok untuk '.$returnTicket->ticket_no : null),
+                        $request->user()->id
+                    );
+                } catch (InvalidArgumentException $exception) {
+                    $field = $isSingleItem ? 'large_qty' : 'items.'.$index.'.large_qty';
+                    throw ValidationException::withMessages([$field => $item->name.': '.$exception->getMessage()]);
+                }
+
+                // Keep the outgoing and incoming history paired for each item.
                 $out->update(['reference_id' => $out->id]);
                 $in->update(['reference_id' => $out->id]);
+                $transfers->push($out);
+            }
 
-                return $out;
-            });
-        } catch (InvalidArgumentException $exception) {
-            return back()->withErrors(['large_qty' => $exception->getMessage()])->withInput();
-        }
+            return $transfers;
+        });
 
-        return redirect()->route('bum.transfers')
-            ->with('success', 'Transfer #'.$transfer->id.' berhasil. Stok Gudang Besar dan Gudang Kecil serta histori sudah diperbarui.');
+        $redirect = $returnTicket
+            ? redirect()->route('ticket.show', $returnTicket)
+            : redirect()->route('bum.transfers');
+
+        return $redirect
+            ->with('success', 'Transfer '.$transfers->count().' barang berhasil. Stok Gudang Besar dan Gudang Kecil serta histori setiap barang sudah diperbarui.');
     }
 
     public function stockCard(Request $request)
@@ -776,6 +802,18 @@ class BumInventoryController extends Controller
             ->sortByDesc('value')->values();
 
         return view('bum.reports', compact('period', 'usage', 'usageChart', 'opnameRows', 'receivings', 'consumptions', 'consumptionChart', 'gaReportChart'));
+    }
+
+    private function transferReturnTicket(?int $id): ?Ticket
+    {
+        if (!$id) {
+            return null;
+        }
+
+        $ticket = Ticket::findOrFail($id);
+        abort_unless(data_get($ticket->payload, 'request_type') === 'atk_rtk' && TicketAccess::canView(auth()->user(), $ticket), 403);
+
+        return $ticket;
     }
 
     private function nextReference(string $prefix): string
