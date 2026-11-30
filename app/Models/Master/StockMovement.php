@@ -32,4 +32,11 @@ class StockMovement extends Model
     {
         return $this->belongsTo(User::class, 'created_by');
     }
+
+    public function transferReceipt()
+    {
+        return $this->hasOne(self::class, 'reference_id')
+            ->where('reference_type', 'warehouse_transfer')
+            ->where('movement_type', 'TRANSFER_IN');
+    }
 }

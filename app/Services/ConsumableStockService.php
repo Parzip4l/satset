@@ -39,6 +39,10 @@ class ConsumableStockService
             $locked = ConsumableItem::whereKey($item->id)->lockForUpdate()->firstOrFail();
             $smallQty = $largeQty * max(1, (int) $locked->conversion_qty);
 
+            if (!is_int($smallQty) || $smallQty > 2147483647 - (int) $locked->small_stock) {
+                throw new InvalidArgumentException('Jumlah transfer melebihi kapasitas stok Gudang Kecil.');
+            }
+
             $out = $this->move($locked, 'TRANSFER_OUT', -abs($largeQty), $referenceType, $referenceId, $notes, $userId, 'big_warehouse', 'big_warehouse', 'small_warehouse');
             $in = $this->move($locked->fresh(), 'TRANSFER_IN', abs($smallQty), $referenceType, $referenceId, $notes, $userId, 'small_warehouse', 'big_warehouse', 'small_warehouse');
 

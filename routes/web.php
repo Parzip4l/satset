@@ -229,6 +229,8 @@ Route::group(['prefix' => '/', 'middleware' => 'auth'], function () {
         Route::patch('/items/{item}/status', [BumInventoryController::class, 'updateItemStatus'])->name('items.status.update');
         Route::put('/items/{item}', [BumInventoryController::class, 'updateItem'])->name('items.update');
         Route::get('/stock-card', [BumInventoryController::class, 'stockCard'])->name('stock-card');
+        Route::get('/transfers', [BumInventoryController::class, 'transfers'])->name('transfers');
+        Route::post('/transfers', [BumInventoryController::class, 'storeTransfer'])->name('transfers.store');
         Route::get('/receivings', [BumInventoryController::class, 'receivings'])->name('receivings');
         Route::post('/receivings', [BumInventoryController::class, 'storeReceiving'])->name('receivings.store');
         Route::post('/receivings/{receiving}/receive', [BumInventoryController::class, 'receive'])->name('receivings.receive');

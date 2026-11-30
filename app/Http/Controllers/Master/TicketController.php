@@ -1780,65 +1780,12 @@ class TicketController extends Controller
         return back()->with('success', 'Review BUM berhasil dicatat.');
     }
 
-    public function replenishAtkRtk(Request $request, Ticket $ticket, ConsumableStockService $stockService)
+    public function replenishAtkRtk(Request $request, Ticket $ticket)
     {
-        abort_if(\App\Support\ProcurementAccess::is($ticket), 404);
         $this->ensureGaOperationAccess();
-        $this->ensureAtkRtkManagerApprovalCleared($ticket);
 
-        $data = $request->validate([
-            'item_id' => 'required|exists:consumable_items,id',
-            'large_qty' => 'required|integer|min:1',
-            'notes' => 'nullable|string',
-        ]);
-
-        $payload = $ticket->payload ?? [];
-        $previousStatus = data_get($payload, 'workflow_status') ?: ($ticket->status->name ?? null);
-        $payloadItems = collect(data_get($payload, 'items', []));
-        if ($payloadItems->isNotEmpty() && ! $payloadItems->contains(fn ($row) => (int) data_get($row, 'item_id') === (int) $data['item_id'])) {
-            return back()->with('error', 'Barang tidak ada di daftar permintaan ticket ini.');
-        }
-
-        try {
-            DB::transaction(function () use ($data, $ticket, $stockService, &$payload) {
-                $item = ConsumableItem::lockForUpdate()->findOrFail($data['item_id']);
-                $largeQty = (int) $data['large_qty'];
-                $smallQty = $largeQty * max(1, (int) $item->conversion_qty);
-
-                $stockService->transferBigToSmall(
-                    $item,
-                    $largeQty,
-                    'atk_rtk_replenishment',
-                    $ticket->id,
-                    ($data['notes'] ?? null) ?: 'Transfer Gudang Besar ke Gudang Kecil untuk '.$ticket->ticket_no,
-                    auth()->id()
-                );
-
-                $payload['replenishments'][] = [
-                    'item_id' => $item->id,
-                    'item_name' => $item->name,
-                    'large_qty' => $largeQty,
-                    'large_uom' => $item->large_uom,
-                    'small_qty' => $smallQty,
-                    'small_uom' => $item->small_uom,
-                    'notes' => $data['notes'] ?? null,
-                    'transferred_at' => now()->toDateTimeString(),
-                    'transferred_by' => auth()->id(),
-                ];
-                $payload['workflow_status'] = 'STOCK_CHECKED';
-                $ticket->update(['payload' => $payload]);
-                $ticket->histories()->create([
-                    'user_id' => auth()->id(),
-                    'action' => "Transfer {$largeQty} {$item->large_uom} ke Gudang Kecil ({$smallQty} {$item->small_uom}).",
-                ]);
-            });
-        } catch (InvalidArgumentException $exception) {
-            return back()->with('error', $exception->getMessage());
-        }
-
-        $this->mobileNotifications()->notifyTicketStatusChanged($ticket->fresh(['requester', 'status']), auth()->user(), $previousStatus);
-
-        return back()->with('success', 'Barang berhasil diambil dari Gudang Besar dan masuk ke Gudang Kecil.');
+        return redirect()->route('bum.transfers')
+            ->with('error', 'Pemindahan stok dilakukan melalui menu Transfer Gudang. Silakan pilih barang dan simpan transfer di sana.');
     }
 
     public function handoverAtkRtk(Request $request, Ticket $ticket, ConsumableStockService $stockService)

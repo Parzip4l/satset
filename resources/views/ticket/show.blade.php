@@ -855,12 +855,7 @@
                                                 <td class="text-end">{{ $recommendedLargeQty ? number_format($recommendedLargeQty) . ' ' . ($stockItem->large_uom ?? data_get($row, 'large_uom')) : 'Cukup' }}</td>
                                                 <td class="text-end">
                                                     @if($recommendedLargeQty > 0 && $bigStock > 0)
-                                                        <form action="{{ route('ticket.atk-rtk.replenish', $ticket) }}" method="POST" class="d-inline-flex gap-1">
-                                                            @csrf
-                                                            <input type="hidden" name="item_id" value="{{ data_get($row, 'item_id') }}">
-                                                            <input type="number" min="1" max="{{ $bigStock }}" name="large_qty" value="{{ min($recommendedLargeQty, max(1, $bigStock)) }}" class="form-control form-control-sm" style="width:76px;" required>
-                                                            <button class="btn btn-sm btn-outline-danger">Ambil</button>
-                                                        </form>
+                                                        <a href="{{ route('bum.transfers', ['item_id' => data_get($row, 'item_id')]) }}" class="btn btn-sm btn-outline-danger">Buka Transfer Gudang</a>
                                                     @elseif($recommendedLargeQty > 0)
                                                         <span class="badge bg-danger-subtle text-danger">Gudang Besar kosong</span>
                                                     @else

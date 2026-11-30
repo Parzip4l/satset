@@ -16,6 +16,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 use Throwable;
 
@@ -415,6 +416,62 @@ class BumInventoryController extends Controller
         }
 
         return back()->with('success', 'Stok barang berhasil diperbarui.');
+    }
+
+    public function transfers(Request $request)
+    {
+        $filters = $request->validate([
+            'item_id' => 'nullable|integer|exists:consumable_items,id',
+            'date_from' => 'nullable|date_format:Y-m-d',
+            'date_to' => 'nullable|date_format:Y-m-d|after_or_equal:date_from',
+        ]);
+
+        $items = ConsumableItem::orderBy('name')->get();
+        $transfers = StockMovement::with(['item', 'creator', 'transferReceipt'])
+            ->where('reference_type', 'warehouse_transfer')
+            ->where('movement_type', 'TRANSFER_OUT')
+            ->when($filters['item_id'] ?? null, fn ($query, $id) => $query->where('item_id', $id))
+            ->when($filters['date_from'] ?? null, fn ($query, $date) => $query->whereDate('created_at', '>=', $date))
+            ->when($filters['date_to'] ?? null, fn ($query, $date) => $query->whereDate('created_at', '<=', $date))
+            ->latest('id')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('bum.transfers', compact('items', 'transfers'));
+    }
+
+    public function storeTransfer(Request $request, ConsumableStockService $stockService)
+    {
+        $data = $request->validate([
+            'item_id' => ['required', 'integer', Rule::exists('consumable_items', 'id')->where('is_active', true)],
+            'large_qty' => 'required|integer|min:1|max:2147483647',
+            'notes' => 'nullable|string|max:500',
+        ]);
+
+        try {
+            $transfer = DB::transaction(function () use ($data, $stockService, $request) {
+                $item = ConsumableItem::where('is_active', true)->lockForUpdate()->findOrFail($data['item_id']);
+                [$out, $in] = $stockService->transferBigToSmall(
+                    $item,
+                    (int) $data['large_qty'],
+                    'warehouse_transfer',
+                    null,
+                    $data['notes'] ?? null,
+                    $request->user()->id
+                );
+
+                // Both warehouse entries share one permanent transfer reference.
+                $out->update(['reference_id' => $out->id]);
+                $in->update(['reference_id' => $out->id]);
+
+                return $out;
+            });
+        } catch (InvalidArgumentException $exception) {
+            return back()->withErrors(['large_qty' => $exception->getMessage()])->withInput();
+        }
+
+        return redirect()->route('bum.transfers')
+            ->with('success', 'Transfer #'.$transfer->id.' berhasil. Stok Gudang Besar dan Gudang Kecil serta histori sudah diperbarui.');
     }
 
     public function stockCard(Request $request)

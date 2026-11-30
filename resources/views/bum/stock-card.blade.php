@@ -587,6 +587,7 @@
                 'procurement_receiving' => route('bum.receivings').'#receiving-'.$movement->reference_id,
                 'stock_opname' => route('bum.opnames').'#opname-'.$movement->reference_id,
                 'initial_stock' => route('bum.items'),
+                'warehouse_transfer' => route('bum.transfers', ['item_id' => $movement->item_id]),
                 default => null,
             };
             $item = $movement->item;

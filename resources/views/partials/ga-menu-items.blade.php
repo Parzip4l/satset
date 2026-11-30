@@ -25,6 +25,12 @@
             'icon' => 'bi-box-seam',
         ],
         [
+            'label' => 'Transfer Gudang',
+            'route' => 'bum.transfers',
+            'patterns' => ['bum.transfers*'],
+            'icon' => 'bi-arrow-left-right',
+        ],
+        [
             'label' => 'Penerimaan Barang',
             'route' => 'bum.receivings',
             'patterns' => ['bum.receivings'],

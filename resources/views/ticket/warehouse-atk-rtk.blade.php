@@ -205,7 +205,7 @@
             <p class="page-subtitle mb-0">Kelola antrian permintaan ATK/RTK, review stok, pengadaan, dan serah-terima barang.</p>
         </div>
         <div class="warehouse-actions">
-            <a href="{{ route('ticket.atk-rtk.create') }}" class="btn btn-light border warehouse-btn">Buat Request</a>
+            <a href="{{ route('bum.transfers') }}" class="btn btn-outline-primary warehouse-btn"><i class="bi bi-arrow-left-right me-1"></i>Transfer Gudang</a>
             <a href="{{ route('bum.items') }}" class="btn btn-outline-primary warehouse-btn">Master Barang</a>
             <a href="{{ route('bum.stock-card') }}" class="btn btn-primary warehouse-btn">Stock Card</a>
         </div>
