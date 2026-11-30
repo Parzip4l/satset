@@ -155,6 +155,81 @@ class ConsumptionRequestWithoutReasonTest extends TestCase
         return [['pelapor'], [\App\Support\ItAccess::ROLE]];
     }
 
+    public function test_consumption_other_is_saved_for_public_and_logged_in_requests_and_printed(): void
+    {
+        $data = $this->otherConsumptionRequest();
+        $user = User::create(['name' => 'Pemohon Lainnya', 'email' => 'lainnya@lrtjakarta.co.id', 'password' => 'secret', 'role' => 'pelapor']);
+        $this->actingAs($user)->post(route('ticket.store'), $data)
+            ->assertRedirect(route('ticket.konsumsi.create'))->assertSessionHasNoErrors();
+        $data['submission_token'] = (string) Str::uuid();
+        $this->post(route('public.ticket.konsumsi.store'), $data)
+            ->assertRedirect(route('public.ticket.konsumsi.create'))->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('requests', 2);
+        foreach (Ticket::all() as $ticket) {
+            $this->assertSame('Lainnya', $ticket->payload['consumption_type']);
+            $this->assertSame('Air mineral, buah potong & coffee botol', $ticket->payload['consumption_other']);
+            $ticket->setRelation('requester', $user->setRelation('division', null));
+            $ticket->setRelation('approvals', collect());
+            $this->view('ticket.consumption-form', ['ticket' => $ticket, 'payload' => $ticket->payload, 'managerApproval' => null, 'closedHistory' => null])
+                ->assertSee('Lainnya: Air mineral, buah potong &amp; coffee botol', false)
+                ->assertSee('<span class="box"></span><span class="check-label">Coffee</span>', false);
+        }
+    }
+
+    public function test_consumption_other_is_required_and_limited_in_public_and_logged_in_forms(): void
+    {
+        $data = $this->otherConsumptionRequest();
+        $this->actingAs(User::create(['name' => 'Pemohon', 'email' => 'validasi@lrtjakarta.co.id', 'password' => 'secret', 'role' => 'pelapor']));
+        foreach (['', str_repeat('x', 501)] as $other) {
+            $data['payload']['consumption_other'] = $other;
+            foreach (['ticket.store', 'public.ticket.konsumsi.store'] as $route) {
+                $this->postJson(route($route), $data)->assertUnprocessable()->assertJsonValidationErrors('payload.consumption_other');
+            }
+        }
+        $this->assertDatabaseCount('requests', 0);
+    }
+
+    public function test_regular_consumption_discards_stale_other_text_and_form_has_updated_choices(): void
+    {
+        $data = $this->otherConsumptionRequest();
+        $data['payload']['consumption_type'] = 'Snack';
+        $this->actingAs(User::create(['name' => 'Pemohon', 'email' => 'snack@lrtjakarta.co.id', 'password' => 'secret', 'role' => 'pelapor']));
+        $this->post(route('ticket.store'), $data)->assertSessionHasNoErrors();
+        $this->assertArrayNotHasKey('consumption_other', Ticket::firstOrFail()->payload);
+        $this->get(route('ticket.konsumsi.create'))->assertOk()
+            ->assertSee('value="Lainnya"', false)->assertSee('value="Snack + Makan"', false)
+            ->assertDontSee('value="Makan + Coffee"', false)->assertDontSee('value="Snack + Makan + Coffee"', false);
+    }
+
+    private function otherConsumptionRequest(): array
+    {
+        config(['satset.ticket_email_notifications.enabled' => false]);
+        $this->mock(SatsetInitialApprovalService::class, function (MockInterface $mock) {
+            $mock->shouldReceive('start')->zeroOrMoreTimes();
+        });
+        $this->mock(LrtjSpacePortalSignatureService::class, function (MockInterface $mock) {
+            $mock->shouldReceive('createRequesterSignature')->zeroOrMoreTimes()->andReturn(['portal_signature_id' => 'test-signature']);
+        });
+        $now = ['created_at' => now(), 'updated_at' => now()];
+        $categoryId = DB::table('problem_categories')->insertGetId(['code' => 'KONSUMSI', 'name' => 'Permintaan Konsumsi', ...$now]);
+        DB::table('ticket_categories')->insert(['code' => 'BUM', 'name' => 'Layanan BUM', ...$now]);
+        DB::table('statuses')->insert(['name' => 'Open', ...$now]);
+        foreach (['priorities', 'impacts', 'urgencies'] as $table) {
+            DB::table($table)->insert(['name' => 'Medium', ...$now]);
+        }
+
+        return [
+            'submission_token' => (string) Str::uuid(), 'request_type' => 'consumption', 'category_id' => $categoryId,
+            'reporter_name' => 'Pemohon Lainnya', 'reporter_email' => 'lainnya@lrtjakarta.co.id',
+            'payload' => [
+                'activity_name' => 'Rapat Koordinasi', 'event_type' => 'Meeting', 'event_date' => '2026-12-01', 'event_end_date' => '2026-12-01',
+                'start_time' => '09:00', 'end_time' => '10:00', 'location' => 'Ruang Rapat', 'participant_count' => 10,
+                'consumption_type' => 'Lainnya', 'consumption_other' => 'Air mineral, buah potong & coffee botol',
+            ],
+        ];
+    }
+
     #[\PHPUnit\Framework\Attributes\DataProvider('requesterRoles')]
     public function test_public_consumption_request_can_be_submitted_without_reason(string $requesterRole): void
     {

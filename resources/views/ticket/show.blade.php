@@ -324,7 +324,7 @@
                                 'Jam' => trim((data_get($ticket->payload, 'start_time') ?: '-') . ' - ' . (data_get($ticket->payload, 'end_time') ?: '-')),
                                 'Ruang/Lokasi' => data_get($ticket->payload, 'location'),
                                 'Jumlah Peserta' => data_get($ticket->payload, 'participant_count'),
-                                'Jenis Konsumsi' => data_get($ticket->payload, 'consumption_type'),
+                                'Jenis Konsumsi' => \App\Support\ConsumptionType::label($ticket->payload ?? []),
                                 'Atasan Approval' => data_get($ticket->payload, 'supervisor_name'),
                                 'PIC Kegiatan' => data_get($ticket->payload, 'pic_contact'),
                                 'Status BUM' => $workflowStatus,

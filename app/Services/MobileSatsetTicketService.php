@@ -17,6 +17,7 @@ use App\Models\Master\TicketCategory;
 use App\Models\Master\TicketHistory;
 use App\Models\Master\Urgency;
 use App\Models\User;
+use App\Support\ConsumptionType;
 use App\Support\GaAccess;
 use App\Support\GaSubmissionDelivery;
 use App\Support\TicketAccess;
@@ -60,14 +61,7 @@ class MobileSatsetTicketService
             'impacts' => Impact::orderBy('id')->get(['id', 'name', 'code']),
             'urgencies' => Urgency::orderBy('id')->get(['id', 'name', 'code']),
             'statuses' => Status::orderBy('id')->get(['id', 'name', 'code']),
-            'consumption_types' => [
-                'Snack',
-                'Makan Siang',
-                'Coffee Break',
-                'Snack + Makan',
-                'Makan + Coffee',
-                'Snack + Makan + Coffee',
-            ],
+            'consumption_types' => ConsumptionType::OPTIONS,
             'consumable_items' => ConsumableItem::where('is_active', true)
                 ->orderBy('name')
                 ->get(['id', 'code', 'name', 'category', 'large_uom', 'small_uom', 'conversion_qty', 'unit_price', 'small_stock', 'current_stock', 'location']),
@@ -510,6 +504,7 @@ class MobileSatsetTicketService
             $payload['approval_threshold'] = $threshold;
             $payload['workflow_status'] = $total >= $threshold ? 'WAITING_MANAGER_APPROVAL' : 'WAITING_BUM_REVIEW';
         } elseif ($requestType === 'consumption') {
+            $payload = ConsumptionType::normalize($payload);
             $payload['workflow_status'] = 'WAITING_MANAGER_APPROVAL';
         } elseif ($requestType === 'ga_request_finding') {
             $payload['workflow_status'] = 'WAITING_BUM_REVIEW';
@@ -533,7 +528,7 @@ class MobileSatsetTicketService
     private function resolveDescription(string $requestType, array $validated, array $payload): ?string
     {
         if ($requestType === 'consumption') {
-            return sprintf('Permintaan konsumsi untuk %s pada %s di %s. Kebutuhan: %s.', $payload['activity_name'] ?? 'kegiatan', isset($payload['event_date']) ? Carbon::parse($payload['event_date'])->format('d M Y') : '-', $payload['location'] ?? '-', $payload['consumption_notes'] ?? ($payload['consumption_type'] ?? '-'));
+            return sprintf('Permintaan konsumsi untuk %s pada %s di %s. Kebutuhan: %s.', $payload['activity_name'] ?? 'kegiatan', isset($payload['event_date']) ? Carbon::parse($payload['event_date'])->format('d M Y') : '-', $payload['location'] ?? '-', $payload['consumption_notes'] ?? ConsumptionType::label($payload));
         }
         if ($requestType === 'atk_rtk') {
             $itemSummary = collect($payload['items'] ?? [])->map(fn ($item) => ($item['item_name'] ?? 'Barang').' x '.($item['quantity'] ?? 0))->implode(', ');

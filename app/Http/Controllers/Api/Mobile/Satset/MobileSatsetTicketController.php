@@ -117,7 +117,7 @@ class MobileSatsetTicketController extends Controller
 
     public function storeConsumption(Request $request): JsonResponse
     {
-        $this->normalizePayload($request, ['activity_name', 'event_type', 'event_date', 'event_end_date', 'start_time', 'end_time', 'location', 'participant_count', 'consumption_type', 'request_reason', 'supervisor_id', 'organizer_unit', 'pic_contact', 'consumption_notes']);
+        $this->normalizePayload($request, ['activity_name', 'event_type', 'event_date', 'event_end_date', 'start_time', 'end_time', 'location', 'participant_count', 'consumption_type', 'consumption_other', 'request_reason', 'supervisor_id', 'organizer_unit', 'pic_contact', 'consumption_notes']);
         $validated = $request->validate([
             'priority_id' => 'nullable|exists:priorities,id',
             'impact_id' => 'nullable|exists:impacts,id',
@@ -132,6 +132,7 @@ class MobileSatsetTicketController extends Controller
             'payload.location' => 'required|string|max:150',
             'payload.participant_count' => 'required|integer|min:1',
             'payload.consumption_type' => 'required|string|max:100',
+            'payload.consumption_other' => \App\Support\ConsumptionType::OTHER_RULES,
             'payload.request_reason' => 'nullable|string|max:2000',
             'payload.supervisor_id' => 'nullable|exists:users,id',
             'payload.organizer_unit' => 'nullable|string|max:150',

@@ -247,14 +247,19 @@
 
                         <div class="row g-4">
                             <div class="col-md-6">
-                                <label class="form-label">Jenis Konsumsi</label>
-                                <select name="payload[consumption_type]" class="form-select" required>
+                                <label class="form-label" for="consumptionType">Jenis Konsumsi</label>
+                                <select name="payload[consumption_type]" id="consumptionType" class="form-select" required>
                                     <option value="">Pilih jenis konsumsi</option>
-                                    @foreach (['Snack', 'Makan Siang', 'Coffee Break', 'Snack + Makan', 'Makan + Coffee', 'Snack + Makan + Coffee'] as $type)
+                                    @foreach (\App\Support\ConsumptionType::OPTIONS as $type)
                                         <option value="{{ $type }}" {{ old('payload.consumption_type') === $type ? 'selected' : '' }}>{{ $type }}</option>
                                     @endforeach
                                 </select>
                                 <div class="text-muted small mt-2">Pilihan ini diisi oleh pengaju sesuai kebutuhan kegiatan.</div>
+                                <div class="mt-3" id="consumptionOtherGroup" @if(old('payload.consumption_type') !== 'Lainnya') hidden @endif>
+                                    <label class="form-label" for="consumptionOther">Jenis Konsumsi Lainnya <span class="text-danger">*</span></label>
+                                    <textarea name="payload[consumption_other]" id="consumptionOther" class="form-control" rows="2" maxlength="500" placeholder="Contoh: Air mineral dan buah potong" @required(old('payload.consumption_type') === 'Lainnya') @disabled(old('payload.consumption_type') !== 'Lainnya')>{{ old('payload.consumption_other') }}</textarea>
+                                    <div class="text-muted small mt-2">Keterangan ini akan tampil pada bagian Lainnya di form konsumsi yang dicetak.</div>
+                                </div>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label">Kontak PIC Kegiatan</label>
@@ -413,5 +418,16 @@
 
     eventDate.addEventListener('change', syncEventDateRange);
     syncEventDateRange();
+
+    const consumptionType = document.getElementById('consumptionType');
+    const consumptionOther = document.getElementById('consumptionOther');
+    function syncConsumptionOther() {
+        const isOther = consumptionType.value === 'Lainnya';
+        document.getElementById('consumptionOtherGroup').hidden = !isOther;
+        consumptionOther.required = isOther;
+        consumptionOther.disabled = !isOther;
+    }
+    consumptionType.addEventListener('change', syncConsumptionOther);
+    syncConsumptionOther();
 </script>
 @endsection

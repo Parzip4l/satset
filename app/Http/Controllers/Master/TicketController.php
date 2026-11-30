@@ -30,6 +30,7 @@ use App\Services\SatsetApprovalDecisionService;
 use App\Services\SatsetInitialApprovalService;
 use App\Services\SatsetPendingApprovalSyncService;
 use App\Support\AtkRtkGoodsIssue;
+use App\Support\ConsumptionType;
 use App\Support\GaAccess;
 use App\Support\GaSubmissionDelivery;
 use App\Support\GaSubmissionTiming;
@@ -691,6 +692,7 @@ class TicketController extends Controller
             $payload['approval_threshold'] = $threshold;
             $payload['workflow_status'] = $total >= $threshold ? 'WAITING_MANAGER_APPROVAL' : 'WAITING_BUM_REVIEW';
         } elseif ($requestType === 'consumption') {
+            $payload = ConsumptionType::normalize($payload);
             $payload['workflow_status'] = 'WAITING_MANAGER_APPROVAL';
         } elseif ($requestType === 'ga_request_finding') {
             $payload['workflow_status'] = 'WAITING_BUM_REVIEW';
@@ -733,7 +735,7 @@ class TicketController extends Controller
                             : '')
                     : '-',
                 $payload['location'] ?? '-',
-                $payload['consumption_notes'] ?? ($payload['consumption_type'] ?? '-')
+                $payload['consumption_notes'] ?? ConsumptionType::label($payload)
             );
         }
 
@@ -1118,6 +1120,7 @@ class TicketController extends Controller
             'payload.location' => 'required|string|max:150',
             'payload.participant_count' => 'required|integer|min:1',
             'payload.consumption_type' => 'required|string|max:100',
+            'payload.consumption_other' => ConsumptionType::OTHER_RULES,
             'payload.request_reason' => 'nullable|string|max:2000',
             'payload.organizer_unit' => 'nullable|string|max:150',
             'payload.pic_contact' => 'nullable|string|max:150',
@@ -1235,6 +1238,7 @@ class TicketController extends Controller
                 'payload.location' => 'required|string|max:150',
                 'payload.participant_count' => 'required|integer|min:1',
                 'payload.consumption_type' => 'required|string|max:100',
+                'payload.consumption_other' => ConsumptionType::OTHER_RULES,
                 'payload.request_reason' => 'nullable|string|max:2000',
                 'payload.supervisor_id' => 'nullable|exists:users,id',
                 'accountability_bundle_file' => 'nullable|file|mimes:pdf,zip,rar|max:20480',

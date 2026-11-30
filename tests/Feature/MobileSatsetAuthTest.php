@@ -171,6 +171,17 @@ class MobileSatsetAuthTest extends TestCase
             ->assertJsonValidationErrors(['payload.end_time']);
     }
 
+    public function test_mobile_consumption_requires_text_for_other_type_in_nested_and_flat_payloads(): void
+    {
+        $token = $this->exchangeToken();
+        $payload = $this->consumptionPayload(['consumption_type' => 'Lainnya']);
+        foreach ([['payload' => $payload], $payload] as $data) {
+            $this->withHeader('Authorization', 'Bearer '.$token)
+                ->postJson('/api/mobile/v1/satset/tickets/consumption', $data)
+                ->assertUnprocessable()->assertJsonValidationErrors('payload.consumption_other');
+        }
+    }
+
     private function exchangeToken(): string
     {
         config(['satset.mobile_sso.shared_secret' => 'test-shared-secret']);
