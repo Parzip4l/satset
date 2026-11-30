@@ -551,45 +551,30 @@
                     </div>
                     <div class="col-lg-8">
                         <div class="items-panel">
+                            <div class="form-section-title mb-1">Barang</div>
+                            <p class="text-muted small">Pilih beberapa barang sekaligus, lalu isi jumlah untuk setiap barang.</p>
+                            <div class="mb-3">
+                                <label class="form-label" for="receivingItemPicker">Pilih barang</label>
+                                <select id="receivingItemPicker" class="form-select" multiple size="5" aria-describedby="receivingPickerHelp">
+                                    @foreach($items as $item)
+                                        <option value="{{ $item->id }}">{{ $item->code }} - {{ $item->name }}</option>
+                                    @endforeach
+                                </select>
+                                <div id="receivingPickerHelp" class="form-text">Cari berdasarkan kode atau nama. Anda dapat memilih lebih dari satu barang.</div>
+                            </div>
                             <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
-                                <div>
-                                    <div class="form-section-title mb-1">Barang</div>
-                                    <div class="text-muted small">Cari item dengan kode atau nama barang.</div>
-                                </div>
-                                <button type="button" class="btn btn-outline-primary receiving-btn" id="addReceivingItem">
-                                    <i class="bi bi-plus-lg me-1"></i> Tambah Barang
+                                <span class="text-muted small" id="receivingItemCount" aria-live="polite">0 barang dalam dokumen</span>
+                                <button type="button" class="btn btn-outline-primary receiving-btn" id="addReceivingItem" disabled>
+                                    <i class="bi bi-plus-lg me-1"></i> Tambahkan Pilihan
                                 </button>
                             </div>
                             <div class="items-panel-body" id="receivingItems">
-                                <div class="item-row" data-item-row>
-                                    <div class="row g-3">
-                                        <div class="col-12">
-                                            <label class="form-label">Barang</label>
-                                            <select name="items[0][item_id]" class="form-select item-select" data-placeholder="Cari kode atau nama barang" required>
-                                                <option></option>
-                                                @foreach($items as $item)
-                                                    <option value="{{ $item->id }}" @selected(old('items.0.item_id') == $item->id)>{{ $item->code }} - {{ $item->name }}</option>
-                                                @endforeach
-                                            </select>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <label class="form-label">Order</label>
-                                            <input type="number" min="0" name="items[0][qty_ordered]" class="form-control" value="{{ old('items.0.qty_ordered') }}" required>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <label class="form-label">Terima</label>
-                                            <input type="number" min="0" name="items[0][qty_received]" class="form-control" value="{{ old('items.0.qty_received', 0) }}">
-                                        </div>
-                                        <div class="col-md-4">
-                                            <label class="form-label">Tolak</label>
-                                            <input type="number" min="0" name="items[0][qty_rejected]" class="form-control" value="{{ old('items.0.qty_rejected', 0) }}">
-                                        </div>
-                                        <div class="col-12">
-                                            <label class="form-label">Catatan Item</label>
-                                            <input name="items[0][notes]" class="form-control" value="{{ old('items.0.notes') }}">
-                                        </div>
-                                    </div>
-                                </div>
+                                @foreach(old('items', []) as $index => $row)
+                                    @include('bum.partials.receiving-item-row', ['index' => $index, 'row' => $row, 'isTemplate' => false])
+                                @endforeach
+                            </div>
+                            <div class="text-center text-muted border rounded-3 p-4" id="receivingItemsEmpty">
+                                Belum ada barang. Pilih barang di atas, lalu klik Tambahkan Pilihan.
                             </div>
                         </div>
                     </div>
@@ -605,39 +590,7 @@
 </div>
 
 <template id="receivingItemTemplate">
-    <div class="item-row" data-item-row>
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <div class="fw-bold text-dark small">Barang tambahan</div>
-            <button type="button" class="btn btn-sm btn-light border" data-remove-item>Hapus</button>
-        </div>
-        <div class="row g-3">
-            <div class="col-12">
-                <label class="form-label">Barang</label>
-                <select data-name="items[__INDEX__][item_id]" class="form-select item-select" data-placeholder="Cari kode atau nama barang" required>
-                    <option></option>
-                    @foreach($items as $item)
-                        <option value="{{ $item->id }}">{{ $item->code }} - {{ $item->name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="col-md-4">
-                <label class="form-label">Order</label>
-                <input type="number" min="0" data-name="items[__INDEX__][qty_ordered]" class="form-control" required>
-            </div>
-            <div class="col-md-4">
-                <label class="form-label">Terima</label>
-                <input type="number" min="0" data-name="items[__INDEX__][qty_received]" class="form-control" value="0">
-            </div>
-            <div class="col-md-4">
-                <label class="form-label">Tolak</label>
-                <input type="number" min="0" data-name="items[__INDEX__][qty_rejected]" class="form-control" value="0">
-            </div>
-            <div class="col-12">
-                <label class="form-label">Catatan Item</label>
-                <input data-name="items[__INDEX__][notes]" class="form-control">
-            </div>
-        </div>
-    </div>
+    @include('bum.partials.receiving-item-row', ['index' => '__INDEX__', 'row' => [], 'isTemplate' => true])
 </template>
 @endsection
 
@@ -645,54 +598,98 @@
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script>
-    $(function () {
+    document.addEventListener('DOMContentLoaded', function () {
         const modalElement = document.getElementById('createReceivingModal');
-        const modal = new bootstrap.Modal(modalElement);
-        let itemIndex = 1;
+        const form = document.getElementById('createReceivingForm');
+        const container = document.getElementById('receivingItems');
+        const picker = document.getElementById('receivingItemPicker');
+        const addButton = document.getElementById('addReceivingItem');
+        const empty = document.getElementById('receivingItemsEmpty');
+        const count = document.getElementById('receivingItemCount');
+        const submit = form.querySelector('[type="submit"]');
+        const jq = window.jQuery;
+        const hasSelect2 = Boolean(jq && jq.fn.select2);
+        let itemIndex = Math.max(-1, ...Array.from(container.querySelectorAll('[data-item-row]'), row => Number(row.dataset.index))) + 1;
 
         function initItemSelect(scope) {
-            $(scope).find('.item-select').each(function () {
-                const select = $(this);
-                if (select.hasClass('select2-hidden-accessible')) {
-                    return;
-                }
-
-                select.select2({
-                    theme: 'bootstrap-5',
-                    width: '100%',
-                    allowClear: true,
-                    dropdownParent: $('#createReceivingModal'),
-                    placeholder: select.data('placeholder') || 'Pilih barang'
+            if (!hasSelect2) return;
+            jq(scope).find('.item-select').each(function () {
+                if (jq(this).hasClass('select2-hidden-accessible')) return;
+                jq(this).select2({
+                    theme: 'bootstrap-5', width: '100%', allowClear: true,
+                    dropdownParent: jq(modalElement),
+                    placeholder: 'Cari kode atau nama barang'
                 });
             });
         }
 
-        function applyTemplateNames(row, index) {
-            row.querySelectorAll('[data-name]').forEach((field) => {
-                field.name = field.dataset.name.replace('__INDEX__', index);
-                field.removeAttribute('data-name');
+        function updateItems() {
+            const rows = Array.from(container.querySelectorAll('[data-item-row]'));
+            const used = new Set(rows.map(row => row.querySelector('.item-select').value).filter(Boolean));
+            Array.from(picker.options).forEach(option => {
+                option.disabled = used.has(option.value);
+                if (option.disabled) option.selected = false;
             });
+            if (hasSelect2) jq(picker).trigger('change.select2');
+            empty.hidden = rows.length > 0;
+            count.textContent = `${rows.length} barang dalam dokumen`;
+            submit.disabled = rows.length === 0;
+            updateAddButton();
         }
 
-        initItemSelect(document);
+        function updateAddButton() {
+            addButton.disabled = !Array.from(picker.selectedOptions).some(option => !option.disabled);
+        }
 
-        $('#addReceivingItem').on('click', function () {
-            const template = document.getElementById('receivingItemTemplate');
-            const fragment = template.content.cloneNode(true);
-            const row = fragment.querySelector('[data-item-row]');
-            applyTemplateNames(row, itemIndex++);
-            document.getElementById('receivingItems').appendChild(fragment);
-            initItemSelect(row);
+        if (hasSelect2) {
+            jq(picker).select2({
+                theme: 'bootstrap-5', width: '100%', closeOnSelect: false,
+                dropdownParent: jq(modalElement), placeholder: 'Cari dan pilih beberapa barang'
+            }).on('change', updateAddButton);
+            jq(container).on('change', '.item-select', updateItems);
+        } else {
+            picker.addEventListener('change', updateAddButton);
+            container.addEventListener('change', updateItems);
+        }
+        initItemSelect(container);
+        updateItems();
+
+        addButton.addEventListener('click', function () {
+            const selected = Array.from(picker.selectedOptions).filter(option => !option.disabled);
+            selected.forEach(option => {
+                const fragment = document.getElementById('receivingItemTemplate').content.cloneNode(true);
+                const row = fragment.querySelector('[data-item-row]');
+                const index = itemIndex++;
+                row.dataset.index = index;
+                row.querySelectorAll('[data-name]').forEach(field => {
+                    field.name = field.dataset.name.replace('__INDEX__', index);
+                    field.removeAttribute('data-name');
+                });
+                row.querySelectorAll('[id]').forEach(field => {
+                    field.id = field.id.replace('__INDEX__', index);
+                });
+                row.querySelectorAll('label[for]').forEach(label => {
+                    label.htmlFor = label.htmlFor.replace('__INDEX__', index);
+                });
+                row.querySelector('.item-select').value = option.value;
+                container.appendChild(fragment);
+                initItemSelect(row);
+                option.selected = false;
+            });
+            updateItems();
         });
 
-        $('#receivingItems').on('click', '[data-remove-item]', function () {
-            const row = this.closest('[data-item-row]');
-            $(row).find('.item-select').select2('destroy');
+        container.addEventListener('click', function (event) {
+            const remove = event.target.closest('[data-remove-item]');
+            if (!remove) return;
+            const row = remove.closest('[data-item-row]');
+            if (hasSelect2) jq(row).find('.item-select.select2-hidden-accessible').select2('destroy');
             row.remove();
+            updateItems();
         });
 
         @if($errors->any() || request('create'))
-            modal.show();
+            bootstrap.Modal.getOrCreateInstance(modalElement).show();
         @endif
     });
 </script>

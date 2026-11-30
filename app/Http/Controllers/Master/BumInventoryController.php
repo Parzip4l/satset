@@ -560,7 +560,7 @@ class BumInventoryController extends Controller
             'received_date' => 'nullable|date',
             'notes' => 'nullable|string',
             'items' => 'required|array|min:1',
-            'items.*.item_id' => 'required|exists:consumable_items,id',
+            'items.*.item_id' => ['required', 'integer', 'distinct', Rule::exists('consumable_items', 'id')->where('is_active', true)],
             'items.*.qty_ordered' => 'required|integer|min:0',
             'items.*.qty_received' => 'nullable|integer|min:0',
             'items.*.qty_rejected' => 'nullable|integer|min:0',
