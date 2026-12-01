@@ -116,7 +116,6 @@
                                 <tr>
                                     <th class="ps-4 py-3 text-muted fw-bold fs-12 text-uppercase">Informasi Ticket</th>
                                     <th class="py-3 text-muted fw-bold fs-12 text-uppercase">Requester</th>
-                                    <th class="py-3 text-muted fw-bold fs-12 text-uppercase text-center">Department</th>
                                     <th class="py-3 text-muted fw-bold fs-12 text-uppercase text-center">Status</th>
                                     <th class="py-3 text-muted fw-bold fs-12 text-uppercase">Dibuat Pada</th>
                                     <th class="pe-4 py-3 text-muted fw-bold fs-12 text-uppercase text-center">Aksi</th>
@@ -148,7 +147,6 @@
                                             <span class="fs-13 fw-medium text-muted">{{ $t->requester->name ?? '-' }}</span>
                                         </div>
                                     </td>
-                                    <td class="text-center fs-13 text-muted">{{ $t->department->name ?? '-' }}</td>
                                     <td class="text-center">
                                         @php
                                             $statusMap = ['Open'=>'warning','In Progress'=>'info','Closed'=>'success'];
@@ -170,7 +168,7 @@
                                 </tr>
                                 @empty
                                 <tr>
-                                    <td colspan="6" class="text-center py-5">
+                                    <td colspan="5" class="text-center py-5">
                                         <img src="assets/images/no-data.png" alt="No data" height="100">
                                         <p class="text-muted mt-3">Tidak ada data ticket terbaru untuk ditampilkan.</p>
                                     </td>
