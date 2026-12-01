@@ -34,7 +34,7 @@ class SppdServiceController extends Controller
 
         return redirect()->route('settings.sppd-service.index')->with(
             'success',
-            $isActive ? 'Pengajuan SPPD baru telah dibuka.' : 'Pengajuan SPPD baru telah ditutup.',
+            $isActive ? 'Pengajuan Laras baru telah dibuka.' : 'Pengajuan Laras baru telah ditutup.',
         );
     }
 

@@ -10,6 +10,9 @@ use Illuminate\Support\Facades\Schema;
 final class Sppd
 {
     public const TYPE = 'sppd';
+    public const NAME = 'Laras';
+    public const DESCRIPTION = 'Layanan Administrasi Perjalanan Dinas';
+    public const FULL_NAME = self::NAME.' ('.self::DESCRIPTION.')';
 
     public const CATEGORIES = [
         'domestic_under_60' => 'Perjalanan Dinas Dalam Negeri <60 km',

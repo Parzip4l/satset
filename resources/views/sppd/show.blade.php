@@ -1,12 +1,12 @@
 @extends('partials.layouts.master')
 
-@section('title', 'Detail SPPD | Satset')
-@section('pagetitle', 'Detail Pengajuan SPPD')
+@section('title', 'Detail Laras | Satset')
+@section('pagetitle', 'Detail Pengajuan Laras')
 
 @section('content')
 <div class="container-fluid">
     <div class="d-flex flex-wrap gap-2 mb-3">
-        <a href="{{ route('sppd.index') }}" class="btn btn-light border">Perjalanan Dinas</a>
+        <a href="{{ route('sppd.index') }}" class="btn btn-light border">{{ \App\Support\Sppd::NAME }}</a>
         @if(! \App\Support\SppdAccess::isOperator(auth()->user()) && $approvals->contains(fn ($approval) => (int) $approval->approver_id === (int) auth()->id()))
             <a href="{{ route('ticket.approvals') }}" class="btn btn-light border">Approval Saya</a>
         @endif

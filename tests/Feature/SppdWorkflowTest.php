@@ -133,7 +133,7 @@ class SppdWorkflowTest extends TestCase
         $admin->update(['role' => 'admin']);
         $this->actingAs($admin)->put(route('settings.sppd-service.update'), ['is_active' => '0'])->assertRedirect();
         $this->actingAs($owner)->get(route('sppd.index'))->assertOk()
-            ->assertSee('Pengajuan SPPD baru sedang ditutup.')->assertSee('Bandung');
+            ->assertSee('Pengajuan Laras baru sedang ditutup.')->assertSee('Bandung');
 
         $first = $ticket->approvals()->sole();
         $this->post(route('sppd.decide', [$ticket, $first]), ['decision' => 'approved'])->assertForbidden();
@@ -242,7 +242,7 @@ class SppdWorkflowTest extends TestCase
         $this->assertDatabaseHas('service_domains', ['code' => 'sppd', 'is_active' => false]);
 
         $this->actingAs($employee)->get(route('sppd.index'))->assertOk()
-            ->assertSee('Pengajuan SPPD baru sedang ditutup.')->assertDontSee('Ajukan SPPD');
+            ->assertSee('Pengajuan Laras baru sedang ditutup.')->assertDontSee('Ajukan Laras');
         $this->get(route('sppd.create'))->assertRedirect(route('sppd.index'));
         $this->postJson(route('sppd.preview'), $this->input())->assertStatus(423);
         $this->post(route('sppd.store'), $this->input())->assertRedirect(route('sppd.index'));
@@ -267,9 +267,9 @@ class SppdWorkflowTest extends TestCase
 
         $this->actingAs($operator)->get(route('dashboard.index'))->assertRedirect(route('sppd.index'));
         $this->get(route('sppd.index'))->assertOk()
-            ->assertSee('Semua Pengajuan SPPD')
+            ->assertSee('Semua Pengajuan Laras')
             ->assertSee('Pemohon Contoh')
-            ->assertSee('Status SPPD')
+            ->assertSee('Status Laras')
             ->assertDontSee('Operasional GA')
             ->assertDontSee('Layanan IT');
         $this->get(route('sppd.show', $ticket))->assertOk()

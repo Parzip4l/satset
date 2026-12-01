@@ -1,6 +1,6 @@
 @extends('partials.layouts.master')
 
-@section('title', ($ticket ? 'Revisi SPPD' : 'Ajukan SPPD').' | Satset')
+@section('title', ($ticket ? 'Revisi Laras' : 'Ajukan Laras').' | Satset')
 @section('page-heading', '')
 
 @section('css')
@@ -12,9 +12,10 @@
     <header class="sppd-heading">
         <a class="sppd-back" href="{{ $ticket ? route('sppd.show', $ticket) : route('sppd.index') }}">
             <i class="bi bi-arrow-left" aria-hidden="true"></i>
-            {{ $ticket ? 'Detail SPPD' : 'Perjalanan Dinas' }}
+            {{ $ticket ? 'Detail Laras' : \App\Support\Sppd::NAME }}
         </a>
-        <h1>{{ $ticket ? 'Revisi SPPD' : 'Ajukan SPPD' }}</h1>
+        <h1>{{ $ticket ? 'Revisi Laras' : 'Ajukan Laras' }}</h1>
+        <p class="text-muted mb-0">{{ \App\Support\Sppd::FULL_NAME }}</p>
     </header>
 
     @include('sppd.messages')

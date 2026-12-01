@@ -72,7 +72,7 @@ class SppdWorkflow
                     'requester_id' => $user->id,
                     'category_id' => $category->id,
                     'status_id' => $this->statusId('In Progress'),
-                    'title' => 'Pengajuan Perjalanan Dinas (SPPD)',
+                    'title' => 'Pengajuan '.Sppd::NAME,
                     'payload' => ['request_type' => Sppd::TYPE],
                 ]);
                 $ticket->setRelation('requester', $user);
@@ -366,7 +366,7 @@ class SppdWorkflow
         $sppd = $this->documentData($data, $version);
         $payload = [
             'request_type' => Sppd::TYPE,
-            'request_label' => 'SPPD',
+            'request_label' => Sppd::NAME,
             'workflow_status' => self::WAITING[1],
             'total_estimated_amount' => $sppd['total_cents'] / 100,
             'sppd' => $sppd,

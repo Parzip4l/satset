@@ -1,24 +1,25 @@
 @extends('partials.layouts.master')
 
-@section('title', 'Perjalanan Dinas | Satset')
-@section('pagetitle', 'Perjalanan Dinas')
+@section('title', \App\Support\Sppd::NAME.' | Satset')
+@section('pagetitle', \App\Support\Sppd::NAME)
 
 @section('content')
 <div class="container-fluid">
+    <p class="text-muted">{{ \App\Support\Sppd::FULL_NAME }}</p>
     @unless($acceptingRequests)
         <div class="alert alert-light border" role="status">
-            <strong>Pengajuan SPPD baru sedang ditutup.</strong> Pengajuan yang sudah tercatat dapat dipantau dari halaman ini.
+            <strong>Pengajuan Laras baru sedang ditutup.</strong> Pengajuan yang sudah tercatat dapat dipantau dari halaman ini.
         </div>
     @endunless
     <div class="card">
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <h4 class="mb-0">{{ $isOperator ? 'Semua Pengajuan SPPD' : 'Pengajuan SPPD Saya' }}</h4>
+            <h4 class="mb-0">{{ $isOperator ? 'Semua Pengajuan Laras' : 'Pengajuan Laras Saya' }}</h4>
             <div class="d-flex flex-wrap gap-2">
                 @can('configure-sppd')
-                    <a href="{{ route('settings.sppd-service.index') }}" class="btn btn-outline-secondary">Status SPPD</a>
+                    <a href="{{ route('settings.sppd-service.index') }}" class="btn btn-outline-secondary">Status Laras</a>
                 @endcan
                 @if($acceptingRequests)
-                    <a href="{{ route('sppd.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Ajukan SPPD</a>
+                    <a href="{{ route('sppd.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Ajukan Laras</a>
                 @endif
             </div>
         </div>
@@ -38,7 +39,7 @@
                             <td class="text-end"><a href="{{ route('sppd.show', $ticket) }}" class="btn btn-sm btn-outline-primary">Lihat Detail</a></td>
                         </tr>
                     @empty
-                        <tr><td colspan="{{ $isOperator ? 6 : 5 }}" class="text-center text-muted py-4">Belum ada pengajuan perjalanan dinas.</td></tr>
+                        <tr><td colspan="{{ $isOperator ? 6 : 5 }}" class="text-center text-muted py-4">Belum ada pengajuan Laras.</td></tr>
                     @endforelse
                 </tbody>
             </table>

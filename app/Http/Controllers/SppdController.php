@@ -68,7 +68,7 @@ class SppdController extends Controller
         $data = $this->formData($request);
         $ticket = $this->workflow->submit($request->user(), $data + $this->requirePreview($request, $data));
 
-        return redirect()->route('sppd.show', $ticket)->with('success', 'SPPD berhasil diajukan.');
+        return redirect()->route('sppd.show', $ticket)->with('success', 'Pengajuan Laras berhasil dikirim.');
     }
 
     public function show(Request $request, Ticket $ticket)
@@ -97,7 +97,7 @@ class SppdController extends Controller
         $data = $this->formData($request, $ticket);
         $ticket = $this->workflow->resubmit($ticket, $request->user(), $data + $this->requirePreview($request, $data, $ticket));
 
-        return redirect()->route('sppd.show', $ticket)->with('success', 'Revisi SPPD berhasil diajukan.');
+        return redirect()->route('sppd.show', $ticket)->with('success', 'Revisi Laras berhasil diajukan.');
     }
 
     public function preview(Request $request, SppdPdf $pdf)

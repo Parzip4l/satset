@@ -105,7 +105,7 @@
                                         <a href="{{ route('settings.ticket-data.index') }}" class="pe-nav-link {{ request()->routeIs('settings.ticket-data.*') ? 'active' : '' }}">Backup & Data Tiket</a>
                                     </li>
                                     <li class="pe-slide-item"><a href="{{ route('settings.it-service.index') }}" class="pe-nav-link {{ request()->routeIs('settings.it-service.*') ? 'active' : '' }}">Status Layanan IT</a></li>
-                                    <li class="pe-slide-item"><a href="{{ route('settings.sppd-service.index') }}" class="pe-nav-link {{ request()->routeIs('settings.sppd-service.*') ? 'active' : '' }}">Status SPPD</a></li>
+                                    <li class="pe-slide-item"><a href="{{ route('settings.sppd-service.index') }}" class="pe-nav-link {{ request()->routeIs('settings.sppd-service.*') ? 'active' : '' }}">Status Laras</a></li>
                                 @endif
                             </ul>
                         </li>
