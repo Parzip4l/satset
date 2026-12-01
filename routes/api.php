@@ -45,6 +45,7 @@ Route::prefix('mobile/v1/satset')->group(function () {
         Route::post('/auth/logout', [MobileSatsetAuthController::class, 'logout'])->name('mobile.satset.logout');
         Route::get('/me', [MobileSatsetTicketController::class, 'me'])->name('mobile.satset.me');
         Route::get('/bootstrap', [MobileSatsetTicketController::class, 'bootstrap'])->name('mobile.satset.bootstrap');
+        Route::post('/tickets/{ticket}/cancel', \App\Http\Controllers\RequesterTicketCancellationController::class)->name('mobile.satset.requests.cancel');
         Route::post('/it/configuration/versions/{version}/sla-preview', \App\Http\Controllers\It\SlaPreviewController::class);
         Route::post('/it/configuration/versions/{version}/preview', [\App\Http\Controllers\It\ConfigurationController::class, 'preview']);
         Route::prefix('it')->controller(\App\Http\Controllers\It\WorkflowController::class)->group(function () {

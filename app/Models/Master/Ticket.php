@@ -22,11 +22,43 @@ use App\Models\Master\Attachment;
 class Ticket extends Model
 {
     use HasFactory;
+    private bool $requesterCancellationMutation = false;
+
+    public function applyRequesterCancellation(array $attributes): bool
+    {
+        $this->requesterCancellationMutation = true;
+        try {
+            return $this->forceFill($attributes)->save();
+        } finally {
+            $this->requesterCancellationMutation = false;
+        }
+    }
+
+    protected function performUpdate(\Illuminate\Database\Eloquent\Builder $query)
+    {
+        return $this->getConnection()->transaction(function () use ($query) {
+            $stored = $this->newQueryWithoutScopes()->whereKey($this->getKey())->lockForUpdate()->first();
+            if ($stored && \App\Support\RequesterCancellationPolicy::cancelled($stored)) {
+                abort_if(count(array_diff(array_keys($this->getDirty()), ['updated_at'])) > 0, 409, 'Tiket sudah dibatalkan oleh pengaju dan tidak dapat diubah atau diproses kembali.');
+            }
+            abort_if(!$this->requesterCancellationMutation && $this->isDirty('payload')
+                && data_get($this->payload, 'cancellation') !== data_get($stored?->payload, 'cancellation'), 403, 'Pembatalan wajib melalui aksi Batalkan Tiket.');
+            abort_if(!$this->requesterCancellationMutation && $this->isDirty('payload')
+                && data_get($this->payload, 'workflow_status') === 'CANCELLED'
+                && data_get($stored?->payload, 'workflow_status') !== 'CANCELLED'
+                && !\App\Support\GaAccess::allowed(auth()->user()), 403, 'Pembatalan oleh pengaju wajib melalui aksi Batalkan Tiket dan policy tahap proses.');
+
+            return parent::performUpdate($query);
+        });
+    }
     protected $table = "requests";
 
     protected static function booted(): void
     {
-        static::creating(fn (self $ticket) => \App\Support\TicketServiceDomain::assignKnownDomain($ticket));
+        static::creating(function (self $ticket) {
+            abort_if(data_get($ticket->payload, 'cancellation') !== null, 403, 'Metadata pembatalan tidak boleh diberikan saat membuat tiket.');
+            \App\Support\TicketServiceDomain::assignKnownDomain($ticket);
+        });
     }
 
     protected $fillable = [

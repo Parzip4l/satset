@@ -12,6 +12,7 @@
         @endif
     </div>
     @include('sppd.messages')
+    @include('ticket.partials.requester-cancellation')
 
     <div class="card mb-3">
         <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-3">
@@ -96,6 +97,7 @@
                                 'approved' => $level === 3 ? 'Disetujui' : 'Diketahui',
                                 'revision_requested' => 'Meminta revisi',
                                 'rejected' => 'Ditolak',
+                                'cancelled' => 'Dibatalkan oleh pengaju',
                                 default => 'Belum diproses',
                             } }}</div>
                             @if($approval?->notes)

@@ -252,6 +252,7 @@ Route::group(['prefix' => '/', 'middleware' => 'auth'], function () {
         ->name('ticket.updateStatus');
     Route::post('/tickets/{ticket}/assign', [App\Http\Controllers\Master\TicketController::class, 'assign'])->name('ticket.assign');
     Route::post('/tickets/{ticket}/comment', [App\Http\Controllers\Master\TicketController::class, 'comment'])->name('ticket.comment');
+    Route::post('/tickets/{ticket}/cancel', \App\Http\Controllers\RequesterTicketCancellationController::class)->name('ticket.cancel');
     Route::post('{ticket}/approve', [App\Http\Controllers\Master\TicketController::class, 'approve'])->name('ticket.approve');
     Route::post('/tickets/{ticket}/approvals/sync-manager', [App\Http\Controllers\Master\TicketController::class, 'syncManagerApproval'])
         ->name('ticket.approvals.sync-manager');

@@ -19,6 +19,7 @@ use Illuminate\Validation\ValidationException;
 class TicketWorkflow
 {
     public const TERMINAL = ['closed', 'cancelled', 'rejected'];
+    public const REQUESTER_CANCELLABLE = ['triage', 'queued', 'awaiting_approval', 'approval_exception', 'needs_revision'];
 
     public const STATES = ['triage', 'queued', 'awaiting_approval', 'approval_exception', 'needs_revision', 'in_progress', 'pending', 'resolved', 'closed', 'cancelled', 'rejected'];
 
@@ -424,7 +425,7 @@ class TicketWorkflow
                         break;
                     case 'cancel':
                         abort_unless($owner, 403);
-                        $this->state($d, ['triage', 'queued', 'awaiting_approval', 'approval_exception', 'needs_revision']);
+                        $this->state($d, self::REQUESTER_CANCELLABLE);
                         $this->reason($reason);
                         $d->status = 'cancelled';
                         $d->closed_at = now();
@@ -602,7 +603,7 @@ class TicketWorkflow
             if ($state === 'needs_revision') {
                 $actions[] = 'revise';
             }
-            if (in_array($state, ['triage', 'queued', 'awaiting_approval', 'approval_exception', 'needs_revision'])) {
+            if (in_array($state, self::REQUESTER_CANCELLABLE)) {
                 $actions[] = 'cancel';
             }
         }

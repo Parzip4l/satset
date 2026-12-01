@@ -274,6 +274,7 @@ class MobileSatsetTicketService
             'title' => $ticket->title,
             'description' => $ticket->description,
             'payload' => $ticket->payload ?? [],
+            'requester_cancellation' => \App\Support\RequesterCancellationPolicy::inspect(auth()->user(), $ticket),
             'consumption_sla' => data_get($ticket->payload, 'request_type') === 'consumption' ? app(ConsumptionSlaService::class)->snapshot($ticket) : null,
             'created_at' => optional($ticket->created_at)->toIso8601String(),
             'requester' => $this->userSummary($ticket->requester),

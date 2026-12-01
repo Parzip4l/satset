@@ -219,6 +219,21 @@ class ItWorkflowTest extends TestCase
         $this->actingAs($this->technician)->postJson(route('it.action', [$t, 'claim']), ['lock_version' => $t->itDetail->lock_version])->assertStatus(409);
     }
 
+    public function test_shared_cancellation_endpoint_preserves_it_version_and_stage_policy(): void
+    {
+        $ticket = $this->ticket();
+        $this->actingAs($this->technician)->postJson(route('ticket.cancel', $ticket), ['reason' => 'Tidak jadi diperlukan', 'lock_version' => 1])->assertForbidden();
+        $this->actingAs($this->requester)->postJson(route('ticket.cancel', $ticket), ['reason' => 'Tidak jadi diperlukan'])->assertUnprocessable();
+        $this->postJson(route('ticket.cancel', $ticket), ['reason' => 'Tidak jadi diperlukan', 'lock_version' => 1])->assertOk();
+        $this->assertSame('cancelled', $ticket->fresh()->itDetail->status);
+        $this->assertDatabaseHas('it_ticket_events', ['request_id' => $ticket->id, 'action' => 'cancel', 'reason' => 'Tidak jadi diperlukan']);
+
+        $started = $this->act($this->ticket(), 'claim');
+        $started = $this->act($started, 'start');
+        $this->actingAs($this->requester)->postJson(route('ticket.cancel', $started), ['reason' => 'Tidak jadi diperlukan', 'lock_version' => $started->itDetail->lock_version])->assertStatus(409);
+        $this->assertSame('in_progress', $started->fresh()->itDetail->status);
+    }
+
     public function test_reopen_window_and_technician_cannot_confirm_on_behalf_of_requester(): void
     {
         $t = $this->ticket();

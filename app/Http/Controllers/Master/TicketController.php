@@ -1477,6 +1477,7 @@ class TicketController extends Controller
         $ticket = Ticket::findOrFail($id);
         abort_if(\App\Support\ProcurementAccess::is($ticket), 404);
         abort_if(\App\Support\Sppd::is($ticket) || in_array($request->input('payload.request_type'), [\App\Support\Sppd::TYPE, \App\Support\ProcurementAccess::TYPE], true), 404);
+        $this->ensureAdminAccess();
 
         $ticket->update($request->all());
 
@@ -1530,6 +1531,7 @@ class TicketController extends Controller
 
     public function updateStatus(Request $request, Ticket $ticket)
     {
+        \App\Support\RequesterCancellationPolicy::assertActive($ticket);
         abort_if(\App\Support\ProcurementAccess::is($ticket), 404);
         abort_if(\App\Support\Sppd::is($ticket), 404);
         $this->ensureAdminAccess();
@@ -1595,6 +1597,7 @@ class TicketController extends Controller
 
     public function assign(Request $request, Ticket $ticket)
     {
+        \App\Support\RequesterCancellationPolicy::assertActive($ticket);
         abort_if(\App\Support\ProcurementAccess::is($ticket), 404);
         abort_if(\App\Support\Sppd::is($ticket), 404);
         $this->ensureAdminAccess();
@@ -1757,6 +1760,7 @@ class TicketController extends Controller
 
     public function bumReviewAtkRtk(Request $request, Ticket $ticket)
     {
+        \App\Support\RequesterCancellationPolicy::assertActive($ticket);
         abort_if(\App\Support\ProcurementAccess::is($ticket), 404);
         $this->ensureGaOperationAccess();
         $this->ensureAtkRtkManagerApprovalCleared($ticket);
@@ -1795,6 +1799,7 @@ class TicketController extends Controller
 
     public function handoverAtkRtk(Request $request, Ticket $ticket, ConsumableStockService $stockService)
     {
+        \App\Support\RequesterCancellationPolicy::assertActive($ticket);
         abort_if(\App\Support\ProcurementAccess::is($ticket), 404);
         $this->ensureGaOperationAccess();
         $this->ensureAtkRtkManagerApprovalCleared($ticket);
@@ -1872,6 +1877,7 @@ class TicketController extends Controller
 
     public function updateConsumptionFlow(Request $request, Ticket $ticket)
     {
+        \App\Support\RequesterCancellationPolicy::assertActive($ticket);
         abort_unless(data_get($ticket->payload, 'request_type') === 'consumption', 404);
         $this->ensureGaOperationAccess();
         $data = $request->validate([
@@ -2173,6 +2179,7 @@ class TicketController extends Controller
 
     public function uploadConsumptionEvidence(Request $request, Ticket $ticket)
     {
+        \App\Support\RequesterCancellationPolicy::assertActive($ticket);
         abort_unless(data_get($ticket->payload, 'request_type') === 'consumption', 404);
         if ((int) $ticket->requester_id !== (int) $request->user()?->id && !GaAccess::allowed($request->user())) {
             abort(403, 'Pertanggungjawaban hanya dapat diupload oleh requester atau tim GA.');
@@ -2203,6 +2210,7 @@ class TicketController extends Controller
 
     public function followUpGaRequestFinding(Request $request, Ticket $ticket)
     {
+        \App\Support\RequesterCancellationPolicy::assertActive($ticket);
         $this->ensureGaOperationAccess();
 
         if (data_get($ticket->payload, 'request_type') !== 'ga_request_finding') {

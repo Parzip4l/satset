@@ -44,7 +44,14 @@ class SatsetInitialApprovalService
             return null;
         }
 
-        return $this->persistApproval($ticket, $this->resolveApprover($ticket)->id, 1);
+        return DB::transaction(function () use ($ticket) {
+            $current = Ticket::whereKey($ticket->id)->lockForUpdate()->firstOrFail();
+            if (data_get($current->payload, 'workflow_status') !== 'WAITING_MANAGER_APPROVAL') {
+                return null;
+            }
+
+            return $this->persistApproval($current, $this->resolveApprover($current)->id, 1);
+        });
     }
 
     public function resolveQueued(Ticket $ticket): void

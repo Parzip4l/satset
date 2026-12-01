@@ -29,6 +29,7 @@ class SatsetApprovalDecisionService
         ?array $portalSignature = null,
     ): Ticket {
         abort_if(\App\Support\Sppd::is($ticket), 404);
+        \App\Support\RequesterCancellationPolicy::assertActive($ticket);
 
         if (\App\Support\ProcurementAccess::is($ticket)) {
             abort_unless((int) $approval->approver_id === (int) $actor->id && (int) $ticket->requester_id !== (int) $actor->id, 403, 'Hanya kadep/manager yang ditunjuk dapat menyetujui pengadaan.');
@@ -74,6 +75,9 @@ class SatsetApprovalDecisionService
         $bumApproverReassigned = false;
 
         return DB::transaction(function () use ($ticket, $approval, $actor, $normalizedStatus, $comment, $source, $externalReferenceId, $portalSignature, $bumApprover, &$bumApproverReassigned) {
+            $freshTicket = Ticket::query()->whereKey($ticket->id)->lockForUpdate()->firstOrFail();
+            \App\Support\RequesterCancellationPolicy::assertActive($freshTicket);
+
             $lockedApproval = Approval::query()
                 ->whereKey($approval->id)
                 ->lockForUpdate()
@@ -86,8 +90,6 @@ class SatsetApprovalDecisionService
             if (strtolower((string) $lockedApproval->status) !== 'pending') {
                 throw new ConflictHttpException('Approval sudah diproses. Status terbaru: '.$lockedApproval->status.'.');
             }
-
-            $freshTicket = Ticket::query()->whereKey($ticket->id)->lockForUpdate()->firstOrFail();
 
             if (\App\Support\ProcurementAccess::is($freshTicket)) {
                 abort_unless((int) $lockedApproval->approver_id === (int) $actor->id && (int) $freshTicket->requester_id !== (int) $actor->id, 403);

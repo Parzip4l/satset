@@ -108,6 +108,7 @@ final class Sppd
             'WAITING_DIRECTOR_APPROVAL' => 'Menunggu Direktur Keuangan dan Dukungan Bisnis',
             'REVISION_REQUESTED' => 'Perlu Revisi',
             'REJECTED' => 'Ditolak',
+            'CANCELLED' => 'Dibatalkan oleh pengaju',
             'ISSUED' => 'Terbit',
             default => 'Diajukan',
         };

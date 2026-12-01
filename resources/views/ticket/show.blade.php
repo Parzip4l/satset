@@ -181,7 +181,8 @@
         $workflowStatus = data_get($ticket->payload, 'workflow_status', '-');
         $pendingApproval = $ticket->approvals->first(fn ($approval) => strtolower((string) $approval->status) === 'pending');
         $isBumRequest = in_array($requestType, ['consumption', 'atk_rtk', 'ga_request_finding', 'goods_procurement'], true);
-        $canManageGaOperations = \App\Support\GaAccess::allowed(auth()->user());
+        $isRequesterCancelled = \App\Support\RequesterCancellationPolicy::cancelled($ticket);
+        $canManageGaOperations = !$isRequesterCancelled && \App\Support\GaAccess::allowed(auth()->user());
         $isRequester = (int) $ticket->requester_id === (int) auth()->id();
         $managerApprovalSetup = $requestType === 'atk_rtk' && $workflowStatus === 'WAITING_MANAGER_APPROVAL'
             ? data_get($ticket->payload, 'manager_approval_setup')
@@ -194,7 +195,7 @@
         $canSyncManagerApproval = $pendingApproval
             && (int) $pendingApproval->level === 1
             && ($isRequester || ($requestType === 'goods_procurement' ? \App\Support\ProcurementAccess::allowed(auth()->user()) : $canManageGaOperations) || (string) $pendingApproval->approver_id === (string) auth()->id());
-        $canUploadConsumptionEvidence = (int) $ticket->requester_id === (int) auth()->id() || $canManageGaOperations;
+        $canUploadConsumptionEvidence = !$isRequesterCancelled && ((int) $ticket->requester_id === (int) auth()->id() || $canManageGaOperations);
         $atkRtkEstimatedAmount = (float) data_get($ticket->payload, 'total_estimated_amount', 0);
         $atkRtkApprovalThreshold = (float) data_get($ticket->payload, 'approval_threshold', config('bum.atk_rtk_manager_approval_threshold', 100000));
         $atkRtkManagerApprovalSkipped = (bool) data_get($ticket->payload, 'manager_approval_skipped', false)
@@ -276,6 +277,8 @@
             <i class="bi bi-arrow-left me-1"></i> Kembali
         </a>
     </div>
+
+    @include('ticket.partials.requester-cancellation')
 
     @if($requestType === 'atk_rtk' && $canProcessAtkRtk && !in_array($workflowStatus, ['HANDED_OVER', 'CLOSED', 'CANCELLED', 'REJECTED_BY_MANAGER'], true))
         @include('ticket.partials.atk-rtk-stock')
@@ -736,7 +739,7 @@
             @endif
 
             {{-- 2. ADMIN PANEL (Simetris & Rapi) --}}
-            @if(\App\Support\AccountAccess::isAdmin(auth()->user()) && !$isBumRequest)
+            @if(\App\Support\AccountAccess::isAdmin(auth()->user()) && !$isBumRequest && !$isRequesterCancelled)
             <div class="card-clean border-top-4 border-warning" style="border-top: 4px solid var(--lrt-orange);">
                 <div class="card-header-clean bg-light">
                     <span class="header-title text-dark"><i class="bi bi-shield-lock-fill text-warning"></i> {{ $isBumRequest ? 'Kontrol Status' : 'Admin Zone' }}</span>
