@@ -84,6 +84,91 @@ class ReceivingMultipleItemsTest extends TestCase
         $this->assertDatabaseCount('procurement_receiving_items', 0);
     }
 
+    public function test_received_quantities_at_creation_immediately_enter_stock_and_retries_only_post_the_difference(): void
+    {
+        $first = $this->item('ATK-001');
+        $second = $this->item('RTK-002');
+        $this->post(route('bum.receivings.store'), ['items' => [
+            ['item_id' => $first->id, 'qty_ordered' => 4, 'qty_received' => 4],
+            ['item_id' => $second->id, 'qty_ordered' => 6, 'qty_received' => 3],
+        ]])->assertSessionHasNoErrors();
+
+        $receiving = ProcurementReceiving::with('items')->sole();
+        $this->assertSame(4, $first->fresh()->current_stock);
+        $this->assertSame(3, $second->fresh()->current_stock);
+        $this->assertSame(0, $first->fresh()->small_stock);
+        $this->assertSame('PARTIALLY_RECEIVED', $receiving->status);
+        $this->assertNotNull($receiving->received_date);
+        $this->assertDatabaseCount('stock_movements', 2);
+        $rows = $receiving->items->mapWithKeys(fn ($line) => [$line->id => ['qty_received' => $line->qty_received, 'qty_rejected' => 0]])->all();
+        $body = ['status' => 'PARTIALLY_RECEIVED', 'received_date' => '2026-12-02', 'items' => $rows];
+        $this->post(route('bum.receivings.receive', $receiving), $body)->assertSessionHasNoErrors();
+        $this->post(route('bum.receivings.receive', $receiving), $body)->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('stock_movements', 2);
+        $secondLine = $receiving->items->firstWhere('item_id', $second->id);
+        $body['items'][$secondLine->id]['qty_received'] = 5;
+        $this->post(route('bum.receivings.receive', $receiving), $body)->assertSessionHasNoErrors();
+        $this->assertSame(4, $first->fresh()->current_stock);
+        $this->assertSame(5, $second->fresh()->current_stock);
+        $this->assertDatabaseCount('stock_movements', 3);
+        $this->assertDatabaseHas('stock_movements', ['reference_id' => $receiving->id, 'item_id' => $second->id, 'qty' => 2, 'balance_before' => 3, 'balance_after' => 5]);
+    }
+
+    public function test_updating_legacy_receiving_posts_only_quantities_missing_from_stock_card(): void
+    {
+        $item = $this->item('ATK-001');
+        $missingItem = $this->item('RTK-002');
+        $receiving = ProcurementReceiving::create(['reference_number' => 'RCV-LEGACY', 'status' => 'RECEIVED']);
+        $line = $receiving->items()->create(['item_id' => $item->id, 'qty_ordered' => 6, 'qty_received' => 6]);
+        $missingLine = $receiving->items()->create(['item_id' => $missingItem->id, 'qty_ordered' => 5, 'qty_received' => 5]);
+        app(\App\Services\ConsumableStockService::class)->increase($item, 2, 'procurement_receiving', $receiving->id);
+
+        $this->get(route('bum.receivings'))->assertOk()->assertSee('belum masuk stok Gudang Besar');
+        $body = ['status' => 'RECEIVED', 'received_date' => '2026-12-02', 'items' => [
+            $line->id => ['qty_received' => 6, 'qty_rejected' => 0],
+            $missingLine->id => ['qty_received' => 5, 'qty_rejected' => 0],
+        ]];
+        $this->post(route('bum.receivings.receive', $receiving), $body)->assertSessionHasNoErrors();
+        $this->assertSame(6, $item->fresh()->current_stock);
+        $this->assertSame(5, $missingItem->fresh()->current_stock);
+        $this->assertDatabaseHas('stock_movements', ['reference_id' => $receiving->id, 'qty' => 4]);
+        $this->post(route('bum.receivings.receive', $receiving), $body)->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('stock_movements', 3);
+        $this->assertSame(6, $item->fresh()->current_stock);
+        $this->get(route('bum.receivings'))->assertOk()->assertDontSee('belum masuk stok Gudang Besar');
+    }
+
+    public function test_failure_posting_second_item_rolls_back_document_and_every_stock_movement(): void
+    {
+        $first = $this->item('ATK-001');
+        $full = $this->item('RTK-002');
+        $full->update(['current_stock' => 2147483647]);
+        $this->post(route('bum.receivings.store'), ['items' => [
+            ['item_id' => $first->id, 'qty_ordered' => 2, 'qty_received' => 2],
+            ['item_id' => $full->id, 'qty_ordered' => 1, 'qty_received' => 1],
+        ]])->assertSessionHasErrors();
+        $this->assertSame(0, $first->fresh()->current_stock);
+        $this->assertSame(2147483647, $full->fresh()->current_stock);
+        $this->assertDatabaseCount('stock_movements', 0);
+        $this->assertDatabaseCount('procurement_receivings', 0);
+        $this->assertDatabaseCount('procurement_receiving_items', 0);
+    }
+
+    public function test_posted_receipt_cannot_be_lowered_then_increased_to_duplicate_stock(): void
+    {
+        $item = $this->item('ATK-001');
+        $receiving = ProcurementReceiving::create(['reference_number' => 'RCV-POSTED', 'status' => 'RECEIVED']);
+        $line = $receiving->items()->create(['item_id' => $item->id, 'qty_ordered' => 6, 'qty_received' => 6]);
+        app(\App\Services\ConsumableStockService::class)->increase($item, 6, 'procurement_receiving', $receiving->id);
+        $body = ['status' => 'RECEIVED', 'received_date' => '2026-12-02', 'items' => [$line->id => ['qty_received' => 3, 'qty_rejected' => 0]]];
+        $this->post(route('bum.receivings.receive', $receiving), $body)->assertSessionHasErrors('items.'.$line->id.'.qty_received');
+        $this->assertSame(6, (int) $line->fresh()->qty_received);
+        $body['items'][$line->id]['qty_received'] = 6;
+        $this->post(route('bum.receivings.receive', $receiving), $body)->assertSessionHasNoErrors();
+        $this->assertSame(6, $item->fresh()->current_stock);
+        $this->assertDatabaseCount('stock_movements', 1);
+    }
+
     public function test_validation_failure_restores_every_item_including_sparse_row_indices(): void
     {
         $first = $this->item('ATK-001');

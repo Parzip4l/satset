@@ -13,6 +13,7 @@ use App\Models\Master\Ticket;
 use App\Services\ConsumableItemImportService;
 use App\Services\ConsumableStockService;
 use App\Services\ConsumptionSlaService;
+use App\Services\ProcurementReceivingStockService;
 use App\Services\StockOpnameReportService;
 use App\Support\TicketAccess;
 use Carbon\Carbon;
@@ -528,7 +529,7 @@ class BumInventoryController extends Controller
         return view('bum.stock-card', compact('items', 'movements'));
     }
 
-    public function receivings()
+    public function receivings(ProcurementReceivingStockService $receivingStock)
     {
         $request = request();
         $sort = $request->get('sort', 'created_at');
@@ -572,12 +573,18 @@ class BumInventoryController extends Controller
         $receivings = $baseQuery
             ->orderBy($sortColumn, $direction)
             ->paginate(10);
+        $posted = $receivingStock->postedQuantities($receivings->getCollection()->modelKeys());
+        foreach ($receivings as $receiving) {
+            $receiving->unposted_qty = $receiving->items->groupBy('item_id')->map(
+                fn ($lines, $itemId) => max(0, (int) $lines->sum('qty_received') - $posted->get($receiving->id.':'.$itemId, 0))
+            )->sum();
+        }
         $items = ConsumableItem::where('is_active', true)->orderBy('name')->get();
 
         return view('bum.receivings', compact('receivings', 'items', 'receivingStats'));
     }
 
-    public function storeReceiving(Request $request)
+    public function storeReceiving(Request $request, ProcurementReceivingStockService $receivingStock)
     {
         $data = $request->validate([
             'vendor_name' => 'nullable|string|max:150',
@@ -589,13 +596,15 @@ class BumInventoryController extends Controller
             'notes' => 'nullable|string',
             'items' => 'required|array|min:1',
             'items.*.item_id' => ['required', 'integer', 'distinct', Rule::exists('consumable_items', 'id')->where('is_active', true)],
-            'items.*.qty_ordered' => 'required|integer|min:0',
-            'items.*.qty_received' => 'nullable|integer|min:0',
-            'items.*.qty_rejected' => 'nullable|integer|min:0',
+            'items.*.qty_ordered' => 'required|integer|min:0|max:2147483647',
+            'items.*.qty_received' => 'nullable|integer|min:0|max:2147483647',
+            'items.*.qty_rejected' => 'nullable|integer|min:0|max:2147483647',
             'items.*.notes' => 'nullable|string',
         ]);
 
-        DB::transaction(function () use ($data) {
+        $added = DB::transaction(function () use ($data, $receivingStock) {
+            $hasReceived = collect($data['items'])->contains(fn ($row) => (int) ($row['qty_received'] ?? 0) > 0);
+            $isPartial = collect($data['items'])->contains(fn ($row) => (int) ($row['qty_received'] ?? 0) + (int) ($row['qty_rejected'] ?? 0) < (int) $row['qty_ordered']);
             $receiving = ProcurementReceiving::create([
                 'reference_number' => $this->nextReference('RCV'),
                 'vendor_name' => $data['vendor_name'] ?? null,
@@ -603,8 +612,8 @@ class BumInventoryController extends Controller
                 'do_number' => $data['do_number'] ?? null,
                 'gr_number' => $data['gr_number'] ?? null,
                 'scheduled_delivery_date' => $data['scheduled_delivery_date'] ?? null,
-                'received_date' => $data['received_date'] ?? null,
-                'status' => 'SUBMITTED',
+                'received_date' => $data['received_date'] ?? ($hasReceived ? now()->toDateString() : null),
+                'status' => $hasReceived ? ($isPartial ? 'PARTIALLY_RECEIVED' : 'RECEIVED') : 'SUBMITTED',
                 'notes' => $data['notes'] ?? null,
                 'created_by' => auth()->id(),
             ]);
@@ -619,53 +628,51 @@ class BumInventoryController extends Controller
                     'notes' => $row['notes'] ?? null,
                 ]);
             }
-        });
+
+            return $receivingStock->synchronize($receiving, auth()->id());
+        }, 3);
 
         return redirect()
             ->route('bum.receivings', ['create' => 1])
-            ->with('success', 'Dokumen penerimaan berhasil dibuat. Silakan input dokumen berikutnya jika ada.');
+            ->with('success', $added > 0
+                ? 'Dokumen penerimaan berhasil dibuat dan jumlah Terima sudah masuk stok Gudang Besar di Master Barang.'
+                : 'Dokumen penerimaan berhasil dibuat. Stok bertambah setelah jumlah Terima diisi.');
     }
 
-    public function receive(Request $request, ProcurementReceiving $receiving, ConsumableStockService $stockService)
+    public function receive(Request $request, ProcurementReceiving $receiving, ProcurementReceivingStockService $receivingStock)
     {
         $data = $request->validate([
             'status' => 'required|in:RECEIVED,PARTIALLY_RECEIVED,REJECTED,STORED,CLOSED',
             'received_date' => 'required|date',
-            'items' => 'required|array',
-            'items.*.qty_received' => 'required|integer|min:0',
-            'items.*.qty_rejected' => 'required|integer|min:0',
+            'items' => 'required|array|min:1',
+            'items.*.qty_received' => 'required|integer|min:0|max:2147483647',
+            'items.*.qty_rejected' => 'required|integer|min:0|max:2147483647',
             'items.*.notes' => 'nullable|string',
         ]);
 
-        DB::transaction(function () use ($data, $receiving, $stockService) {
+        DB::transaction(function () use ($data, $receiving, $receivingStock) {
+            $receiving = ProcurementReceiving::whereKey($receiving->id)->lockForUpdate()->firstOrFail();
             $receiving->update([
                 'status' => $data['status'],
                 'received_date' => $data['received_date'],
             ]);
 
-            foreach ($receiving->items()->with('item')->get() as $line) {
+            foreach ($receiving->items()->orderBy('item_id')->orderBy('id')->lockForUpdate()->get() as $line) {
                 $row = $data['items'][$line->id] ?? null;
                 if (!$row) {
                     continue;
                 }
 
-                $previousReceived = (int) $line->qty_received;
-                $newReceived = (int) $row['qty_received'];
-                $deltaReceived = $newReceived - $previousReceived;
-
                 $line->update([
-                    'qty_received' => $newReceived,
+                    'qty_received' => (int) $row['qty_received'],
                     'qty_rejected' => (int) $row['qty_rejected'],
                     'notes' => $row['notes'] ?? $line->notes,
                 ]);
-
-                if ($deltaReceived > 0) {
-                    $stockService->increase($line->item, $deltaReceived, 'procurement_receiving', $receiving->id, 'Penerimaan ' . $receiving->reference_number, auth()->id());
-                }
             }
-        });
+            $receivingStock->synchronize($receiving, auth()->id());
+        }, 3);
 
-        return back()->with('success', 'Penerimaan barang dan stock card berhasil diperbarui.');
+        return back()->with('success', 'Penerimaan diperbarui. Jumlah Terima sudah tercatat di stok Gudang Besar pada Master Barang.');
     }
 
     public function opnames()

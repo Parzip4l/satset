@@ -440,6 +440,11 @@
                     </div>
                     <span class="badge bg-light text-dark border soft-badge">{{ $receiving->status }}</span>
                 </div>
+                @if($receiving->unposted_qty > 0)
+                    <div class="alert alert-warning mx-3 mt-3 mb-0" role="status">
+                        Ada jumlah Terima yang belum masuk stok Gudang Besar. Klik <strong>Update Penerimaan & Stok</strong> untuk mencatat kekurangannya.
+                    </div>
+                @endif
                 <form method="POST" action="{{ route('bum.receivings.receive', $receiving) }}">
                     @csrf
                     <div class="table-responsive receiving-table">
@@ -467,6 +472,7 @@
                         </table>
                     </div>
                     <div class="receiving-card-footer">
+                        <p class="small text-muted">Terima adalah jumlah kumulatif yang diterima dalam satuan besar. Stok masuk ke Gudang Besar di Master Barang; penyimpanan ulang dengan jumlah sama tidak menambah stok lagi.</p>
                         <div class="row g-2 align-items-center">
                             <div class="col-md-3">
                                 <input type="date" name="received_date" value="{{ optional($receiving->received_date)->format('Y-m-d') ?? now()->format('Y-m-d') }}" class="form-control" required>
@@ -508,7 +514,7 @@
             <div class="modal-header">
                 <div>
                     <h5 class="modal-title" id="createReceivingModalLabel">Buat Penerimaan</h5>
-                    <div class="text-muted small">Simpan dokumen, lalu form tetap siap untuk input berikutnya.</div>
+                    <div class="text-muted small">Jumlah Terima langsung menambah stok Gudang Besar di Master Barang. Isi 0 jika barang belum datang.</div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
