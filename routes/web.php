@@ -233,6 +233,7 @@ Route::group(['prefix' => '/', 'middleware' => 'auth'], function () {
         Route::post('/transfers', [BumInventoryController::class, 'storeTransfer'])->name('transfers.store');
         Route::get('/receivings', [BumInventoryController::class, 'receivings'])->name('receivings');
         Route::post('/receivings', [BumInventoryController::class, 'storeReceiving'])->name('receivings.store');
+        Route::get('/receivings/{receiving}', [BumInventoryController::class, 'showReceiving'])->name('receivings.show');
         Route::post('/receivings/{receiving}/receive', [BumInventoryController::class, 'receive'])->name('receivings.receive');
         Route::get('/opnames', [BumInventoryController::class, 'opnames'])->name('opnames');
         Route::post('/opnames', [BumInventoryController::class, 'storeOpname'])->name('opnames.store');

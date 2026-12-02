@@ -7,6 +7,19 @@ use Illuminate\Database\Eloquent\Model;
 
 class ProcurementReceiving extends Model
 {
+    public const STATUS_LABELS = [
+        'DRAFT' => 'Draf',
+        'SUBMITTED' => 'Menunggu penerimaan',
+        'PO_CREATED' => 'PO dibuat',
+        'PO_SENT_TO_VENDOR' => 'PO dikirim',
+        'DELIVERY_SCHEDULED' => 'Pengiriman dijadwalkan',
+        'RECEIVED' => 'Diterima',
+        'PARTIALLY_RECEIVED' => 'Diterima sebagian',
+        'REJECTED' => 'Ditolak',
+        'STORED' => 'Disimpan di gudang',
+        'CLOSED' => 'Selesai',
+    ];
+
     protected $fillable = [
         'reference_number',
         'vendor_name',

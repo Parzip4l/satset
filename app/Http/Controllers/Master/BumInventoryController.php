@@ -543,7 +543,7 @@ class BumInventoryController extends Controller
         ];
         $sortColumn = $sortable[$sort] ?? 'created_at';
 
-        $baseQuery = ProcurementReceiving::with('items.item')
+        $baseQuery = ProcurementReceiving::query()
             ->when($request->status, fn ($query, $status) => $query->where('status', $status))
             ->when($request->date_from, fn ($query, $date) => $query->whereDate('received_date', '>=', $date))
             ->when($request->date_to, fn ($query, $date) => $query->whereDate('received_date', '<=', $date))
@@ -561,16 +561,21 @@ class BumInventoryController extends Controller
                 });
             });
 
-        $filteredIds = (clone $baseQuery)->pluck('id');
+        $filteredIds = (clone $baseQuery)->select('id');
         $receivingLines = ProcurementReceivingItem::whereIn('receiving_id', $filteredIds);
         $receivingStats = [
-            'documents' => $filteredIds->count(),
+            'documents' => (clone $baseQuery)->count(),
             'order_qty' => (clone $receivingLines)->sum('qty_ordered'),
             'received_qty' => (clone $receivingLines)->sum('qty_received'),
             'rejected_qty' => (clone $receivingLines)->sum('qty_rejected'),
         ];
 
         $receivings = $baseQuery
+            ->withCount('items')
+            ->withSum('items', 'qty_ordered')
+            ->withSum('items', 'qty_received')
+            ->withSum('items', 'qty_rejected')
+            ->with('items:id,receiving_id,item_id,qty_received')
             ->orderBy($sortColumn, $direction)
             ->paginate(10);
         $posted = $receivingStock->postedQuantities($receivings->getCollection()->modelKeys());
@@ -582,6 +587,28 @@ class BumInventoryController extends Controller
         $items = ConsumableItem::where('is_active', true)->orderBy('name')->get();
 
         return view('bum.receivings', compact('receivings', 'items', 'receivingStats'));
+    }
+
+    public function showReceiving(Request $request, ProcurementReceiving $receiving, ProcurementReceivingStockService $receivingStock)
+    {
+        $receiving->load(['items' => fn ($query) => $query->orderBy('id')->with('item')]);
+        $posted = $receivingStock->postedQuantities([$receiving->id]);
+        $receiving->unposted_qty = $receiving->items->groupBy('item_id')->map(
+            fn ($lines, $itemId) => max(0, (int) $lines->sum('qty_received') - $posted->get($receiving->id.':'.$itemId, 0))
+        )->sum();
+        $listFilters = $this->receivingListFilters($request);
+
+        return view('bum.receiving-show', compact('receiving', 'listFilters'));
+    }
+
+    private function receivingListFilters(Request $request): array
+    {
+        $filters = $request->query('list', []);
+
+        return is_array($filters) ? array_filter(
+            \Illuminate\Support\Arr::only($filters, ['search', 'status', 'date_from', 'date_to', 'sort', 'direction', 'page']),
+            fn ($value) => is_scalar($value)
+        ) : [];
     }
 
     public function storeReceiving(Request $request, ProcurementReceivingStockService $receivingStock)
@@ -641,6 +668,11 @@ class BumInventoryController extends Controller
 
     public function receive(Request $request, ProcurementReceiving $receiving, ProcurementReceivingStockService $receivingStock)
     {
+        $completePayload = $request->has('items_payload');
+        if ($completePayload) {
+            $request->validate(['items_payload' => 'required|string|json|max:5242880']);
+            $request->merge(['items' => json_decode($request->input('items_payload'), true, 512, JSON_THROW_ON_ERROR)]);
+        }
         $data = $request->validate([
             'status' => 'required|in:RECEIVED,PARTIALLY_RECEIVED,REJECTED,STORED,CLOSED',
             'received_date' => 'required|date',
@@ -650,14 +682,19 @@ class BumInventoryController extends Controller
             'items.*.notes' => 'nullable|string',
         ]);
 
-        DB::transaction(function () use ($data, $receiving, $receivingStock) {
+        DB::transaction(function () use ($data, $receiving, $receivingStock, $completePayload) {
             $receiving = ProcurementReceiving::whereKey($receiving->id)->lockForUpdate()->firstOrFail();
+            $lines = $receiving->items()->orderBy('item_id')->orderBy('id')->lockForUpdate()->get();
+            if (array_diff(array_keys($data['items']), $lines->modelKeys())
+                || ($completePayload && count($data['items']) !== $lines->count())) {
+                throw ValidationException::withMessages(['items' => 'Daftar barang tidak lengkap atau dokumen berubah. Muat ulang detail penerimaan sebelum menyimpan.']);
+            }
             $receiving->update([
                 'status' => $data['status'],
                 'received_date' => $data['received_date'],
             ]);
 
-            foreach ($receiving->items()->orderBy('item_id')->orderBy('id')->lockForUpdate()->get() as $line) {
+            foreach ($lines as $line) {
                 $row = $data['items'][$line->id] ?? null;
                 if (!$row) {
                     continue;
@@ -672,7 +709,8 @@ class BumInventoryController extends Controller
             $receivingStock->synchronize($receiving, auth()->id());
         }, 3);
 
-        return back()->with('success', 'Penerimaan diperbarui. Jumlah Terima sudah tercatat di stok Gudang Besar pada Master Barang.');
+        return redirect()->route('bum.receivings.show', ['receiving' => $receiving, 'list' => $this->receivingListFilters($request)])
+            ->with('success', 'Penerimaan diperbarui. Jumlah Terima sudah tercatat di stok Gudang Besar pada Master Barang.');
     }
 
     public function opnames()

@@ -186,6 +186,76 @@ class ReceivingMultipleItemsTest extends TestCase
         $this->assertDatabaseCount('procurement_receivings', 0);
     }
 
+    public function test_document_list_is_compact_and_detail_is_scoped_to_one_receiving(): void
+    {
+        $first = $this->item('ATK-001');
+        $second = $this->item('RTK-002');
+        $receiving = ProcurementReceiving::create(['reference_number' => 'RCV-FOCUS', 'vendor_name' => 'Vendor Fokus', 'status' => 'SUBMITTED']);
+        $line = $receiving->items()->create(['item_id' => $first->id, 'qty_ordered' => 6, 'qty_received' => 0]);
+        $other = ProcurementReceiving::create(['reference_number' => 'RCV-OTHER', 'vendor_name' => 'Vendor Lain', 'status' => 'SUBMITTED']);
+        $other->items()->create(['item_id' => $second->id, 'qty_ordered' => 3, 'qty_received' => 0]);
+
+        $this->get(route('bum.receivings'))->assertOk()
+            ->assertSee('Lihat / Proses')->assertSee('RCV-FOCUS')->assertSee('RCV-OTHER')
+            ->assertDontSee('name="items['.$line->id.'][qty_received]"', false);
+        $filters = ['search' => 'Vendor Fokus', 'direction' => 'asc'];
+        $this->get(route('bum.receivings.show', ['receiving' => $receiving, 'list' => $filters]))->assertOk()
+            ->assertSee('RCV-FOCUS')->assertDontSee('RCV-OTHER')
+            ->assertSee('Isi Terima Sesuai Order')->assertSee('receivingSearch')
+            ->assertSee('name="items['.$line->id.'][qty_received]"', false)
+            ->assertSee(route('bum.receivings', $filters));
+        $filtered = $this->get(route('bum.receivings', $filters))->assertOk()->assertDontSee('RCV-OTHER');
+        $this->assertSame(1, $filtered->viewData('receivingStats')['documents']);
+        $this->assertSame(6, (int) $filtered->viewData('receivingStats')['order_qty']);
+    }
+
+    public function test_large_document_payload_saves_every_item_and_redirects_to_the_same_detail(): void
+    {
+        $receiving = ProcurementReceiving::create(['reference_number' => 'RCV-BULK', 'status' => 'SUBMITTED']);
+        $rows = [];
+        for ($index = 1; $index <= 350; $index++) {
+            $item = $this->item('BULK-'.$index);
+            $line = $receiving->items()->create(['item_id' => $item->id, 'qty_ordered' => 2, 'qty_received' => 0]);
+            $rows[$line->id] = ['qty_received' => 2, 'qty_rejected' => 0, 'notes' => 'Baris '.$index];
+        }
+        $url = route('bum.receivings.receive', ['receiving' => $receiving, 'list' => ['search' => 'BULK']]);
+        $this->post($url, ['items_payload' => json_encode($rows), 'status' => 'RECEIVED', 'received_date' => '2026-12-02'])
+            ->assertSessionHasNoErrors()->assertRedirect(route('bum.receivings.show', ['receiving' => $receiving, 'list' => ['search' => 'BULK']]));
+        $this->assertSame(700, (int) ConsumableItem::sum('current_stock'));
+        $this->assertSame(700, (int) $receiving->items()->sum('qty_received'));
+        $this->assertDatabaseCount('stock_movements', 350);
+        $this->get(route('bum.receivings.show', $receiving))->assertOk()->assertSee('BULK-350')->assertSee('Baris 350');
+    }
+
+    public function test_incomplete_or_invalid_bulk_payload_is_rejected_without_posting_stock(): void
+    {
+        $receiving = ProcurementReceiving::create(['reference_number' => 'RCV-PAYLOAD', 'status' => 'SUBMITTED']);
+        $first = $receiving->items()->create(['item_id' => $this->item('ATK-001')->id, 'qty_ordered' => 2, 'qty_received' => 0]);
+        $receiving->items()->create(['item_id' => $this->item('RTK-002')->id, 'qty_ordered' => 2, 'qty_received' => 0]);
+        $body = ['status' => 'RECEIVED', 'received_date' => '2026-12-02'];
+        $this->postJson(route('bum.receivings.receive', $receiving), $body + ['items_payload' => '{broken'])->assertUnprocessable();
+        $this->postJson(route('bum.receivings.receive', $receiving), $body + ['items_payload' => json_encode([$first->id => ['qty_received' => 2, 'qty_rejected' => 0]])])
+            ->assertUnprocessable()->assertJsonValidationErrors('items');
+        $this->assertSame('SUBMITTED', $receiving->fresh()->status);
+        $this->assertSame(0, (int) ConsumableItem::sum('current_stock'));
+        $this->assertDatabaseCount('stock_movements', 0);
+    }
+
+    public function test_detail_keeps_invalid_user_input_and_regular_user_cannot_access_receiving(): void
+    {
+        $receiving = ProcurementReceiving::create(['reference_number' => 'RCV-ACCESS', 'status' => 'SUBMITTED']);
+        $line = $receiving->items()->create(['item_id' => $this->item('ATK-001')->id, 'qty_ordered' => 2, 'qty_received' => 0]);
+        $detail = route('bum.receivings.show', $receiving);
+        $this->from($detail)->post(route('bum.receivings.receive', $receiving), [
+            'status' => 'RECEIVED', 'received_date' => '2026-12-02', 'items' => [$line->id => ['qty_received' => -1, 'qty_rejected' => 0, 'notes' => 'Catatan belum disimpan']],
+        ])->assertRedirect($detail)->assertSessionHasErrors();
+        $this->get($detail)->assertOk()->assertSee('Catatan belum disimpan')->assertSee('value="-1"', false);
+
+        $user = User::create(['name' => 'User Biasa', 'email' => 'user@example.test', 'password' => 'password', 'role' => 'pelapor']);
+        $this->actingAs($user)->get($detail)->assertForbidden();
+        $this->post(route('bum.receivings.receive', $receiving), [])->assertForbidden();
+    }
+
     private function item(string $code): ConsumableItem
     {
         return ConsumableItem::create([

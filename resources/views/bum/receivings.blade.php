@@ -5,292 +5,7 @@
     @include('bum.partials.mobile-style')
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" />
-    <style>
-        .receiving-page {
-            --rcv-ink: #1f2933;
-            --rcv-muted: #7b8794;
-            --rcv-line: #e7ecf2;
-            --rcv-soft: #f8fafc;
-            --rcv-primary: #e21a1a;
-        }
-
-        .receiving-page .page-title {
-            color: var(--rcv-ink);
-            font-size: 1.45rem;
-            font-weight: 800;
-            line-height: 1.2;
-            margin-bottom: .3rem;
-        }
-
-        .receiving-page .page-subtitle {
-            color: var(--rcv-muted);
-            margin-bottom: 0;
-        }
-
-        .receiving-actions {
-            display: flex;
-            flex-wrap: wrap;
-            gap: .5rem;
-            justify-content: flex-end;
-        }
-
-        .receiving-btn {
-            border-radius: 8px;
-            font-size: .84rem;
-            font-weight: 800;
-            min-height: 36px;
-            padding: .45rem .85rem;
-        }
-
-        .info-strip,
-        .receiving-filter,
-        .metric-card,
-        .receiving-card {
-            background: #fff;
-            border: 1px solid var(--rcv-line);
-            border-radius: 8px;
-            box-shadow: 0 8px 22px rgba(31, 41, 51, .04);
-            overflow: hidden;
-        }
-
-        .info-strip {
-            align-items: center;
-            display: grid;
-            gap: 1rem;
-            grid-template-columns: 1.1fr repeat(3, minmax(0, .8fr));
-            padding: 1rem;
-        }
-
-        .info-step {
-            align-items: center;
-            display: flex;
-            gap: .75rem;
-        }
-
-        .info-step-icon,
-        .metric-icon {
-            align-items: center;
-            border-radius: 8px;
-            display: flex;
-            flex: 0 0 42px;
-            height: 42px;
-            justify-content: center;
-            width: 42px;
-        }
-
-        .info-step-title,
-        .metric-label {
-            color: var(--rcv-ink);
-            font-size: .82rem;
-            font-weight: 800;
-        }
-
-        .info-step-desc,
-        .metric-hint,
-        .muted-text {
-            color: var(--rcv-muted);
-        }
-
-        .metric-card {
-            align-items: center;
-            display: flex;
-            gap: .9rem;
-            min-height: 86px;
-            padding: 1rem;
-        }
-
-        .metric-value {
-            color: var(--rcv-ink);
-            font-size: 1.25rem;
-            font-weight: 800;
-            line-height: 1;
-            margin-top: .2rem;
-        }
-
-        .receiving-filter {
-            padding: 1rem;
-        }
-
-        .receiving-card-head {
-            align-items: flex-start;
-            border-bottom: 1px solid var(--rcv-line);
-            display: flex;
-            justify-content: space-between;
-            gap: 1rem;
-            padding: 1rem 1.1rem;
-        }
-
-        .receiving-ref {
-            color: var(--rcv-ink);
-            font-size: 1rem;
-            font-weight: 800;
-            margin-bottom: .25rem;
-        }
-
-        .receiving-meta {
-            color: var(--rcv-muted);
-            display: flex;
-            flex-wrap: wrap;
-            gap: .35rem .65rem;
-            font-size: .82rem;
-        }
-
-        .receiving-summary {
-            display: flex;
-            flex-wrap: wrap;
-            gap: .5rem;
-            margin-top: .7rem;
-        }
-
-        .summary-chip {
-            background: var(--rcv-soft);
-            border: 1px solid var(--rcv-line);
-            border-radius: 8px;
-            color: #52606d;
-            font-size: .78rem;
-            font-weight: 800;
-            padding: .38rem .6rem;
-        }
-
-        .receiving-table thead th {
-            background: var(--rcv-soft);
-            border-bottom: 1px solid var(--rcv-line);
-            color: #394150;
-            font-size: .78rem;
-            font-weight: 800;
-            padding: .85rem 1rem;
-            white-space: nowrap;
-        }
-
-        .receiving-table tbody td {
-            border-color: var(--rcv-line);
-            color: #364152;
-            font-size: .84rem;
-            padding: .8rem 1rem;
-            vertical-align: middle;
-        }
-
-        .receiving-card-footer {
-            background: #fff;
-            border-top: 1px solid var(--rcv-line);
-            padding: 1rem 1.1rem;
-        }
-
-        .soft-badge {
-            border-radius: 6px;
-            font-size: .72rem;
-            font-weight: 800;
-            padding: .32rem .55rem;
-        }
-
-        .empty-state {
-            align-items: center;
-            background: #fff;
-            border: 1px dashed var(--rcv-line);
-            border-radius: 8px;
-            color: var(--rcv-muted);
-            display: flex;
-            justify-content: center;
-            min-height: 180px;
-            text-align: center;
-        }
-
-        .receiving-modal .modal-dialog {
-            max-width: min(1120px, calc(100vw - 2rem));
-        }
-
-        .receiving-modal .modal-content {
-            border: 0;
-            border-radius: 10px;
-            box-shadow: 0 24px 70px rgba(31, 41, 51, .18);
-            overflow: hidden;
-        }
-
-        .receiving-modal .modal-header {
-            border-bottom: 1px solid var(--rcv-line);
-            padding: 1.1rem 1.25rem;
-        }
-
-        .receiving-modal .modal-title {
-            color: var(--rcv-ink);
-            font-size: 1.08rem;
-            font-weight: 800;
-        }
-
-        .receiving-modal .modal-body {
-            background: #fff;
-            padding: 1.25rem;
-        }
-
-        .receiving-modal .modal-footer {
-            border-top: 1px solid var(--rcv-line);
-            padding: 1rem 1.25rem;
-        }
-
-        .document-panel,
-        .items-panel {
-            border: 1px solid var(--rcv-line);
-            border-radius: 8px;
-            padding: 1rem;
-            height: 100%;
-        }
-
-        .items-panel {
-            background: #fff;
-        }
-
-        .items-panel-body {
-            max-height: min(58vh, 620px);
-            overflow-y: auto;
-            padding-right: .25rem;
-        }
-
-        .form-section-title {
-            color: var(--rcv-ink);
-            font-size: .85rem;
-            font-weight: 800;
-            margin-bottom: .8rem;
-            text-transform: uppercase;
-        }
-
-        .item-row {
-            background: var(--rcv-soft);
-            border: 1px solid var(--rcv-line);
-            border-radius: 8px;
-            padding: 1rem;
-        }
-
-        .item-row + .item-row {
-            margin-top: .8rem;
-        }
-
-        .select2-container--bootstrap-5 .select2-selection {
-            border-color: var(--rcv-line);
-            border-radius: 8px;
-            min-height: 42px;
-        }
-
-        .select2-container--bootstrap-5 .select2-selection--single .select2-selection__rendered {
-            line-height: 2.05;
-        }
-
-        @media (max-width: 767.98px) {
-            .info-strip {
-                grid-template-columns: 1fr;
-            }
-
-            .receiving-actions,
-            .receiving-card-head {
-                flex-direction: column;
-                align-items: stretch;
-            }
-
-            .receiving-modal .modal-dialog {
-                max-width: calc(100vw - 1rem);
-                margin: .5rem;
-            }
-        }
-    </style>
+    @include('bum.partials.receiving-style')
 @endsection
 
 @section('content')
@@ -315,7 +30,9 @@
         </div>
     </div>
 
-    <div class="info-strip mb-3">
+    <details class="receiving-guide mb-3">
+        <summary class="small fw-semibold text-muted">Panduan penerimaan barang</summary>
+    <div class="info-strip mt-2">
         <div>
             <div class="fw-bold text-dark mb-1">Fungsi halaman ini</div>
             <div class="muted-text small">Mencatat dokumen pengadaan dan penerimaan barang, lalu menambah Gudang Besar berdasarkan qty yang benar-benar diterima.</div>
@@ -342,10 +59,11 @@
             </div>
         </div>
     </div>
+    </details>
 
     <div class="row g-3 mb-3">
         @foreach([
-            ['label' => 'Dokumen Filter', 'value' => $receivingStats['documents'], 'icon' => 'bi-receipt', 'color' => 'primary', 'hint' => 'Dokumen tampil'],
+            ['label' => 'Dokumen Penerimaan', 'value' => $receivingStats['documents'], 'icon' => 'bi-receipt', 'color' => 'primary', 'hint' => 'Sesuai filter'],
             ['label' => 'Qty Order', 'value' => $receivingStats['order_qty'], 'icon' => 'bi-cart-check', 'color' => 'info', 'hint' => 'Total dipesan'],
             ['label' => 'Qty Terima', 'value' => $receivingStats['received_qty'], 'icon' => 'bi-box-arrow-in-down', 'color' => 'success', 'hint' => 'Masuk Gudang Besar'],
             ['label' => 'Qty Tolak', 'value' => $receivingStats['rejected_qty'], 'icon' => 'bi-x-octagon', 'color' => 'danger', 'hint' => 'Tidak masuk stok'],
@@ -376,7 +94,7 @@
                 <select name="status" class="form-select">
                     <option value="">Semua Status</option>
                     @foreach(['SUBMITTED', 'RECEIVED', 'PARTIALLY_RECEIVED', 'REJECTED', 'STORED', 'CLOSED'] as $status)
-                        <option value="{{ $status }}" @selected(request('status') === $status)>{{ $status }}</option>
+                        <option value="{{ $status }}" @selected(request('status') === $status)>{{ \App\Models\Master\ProcurementReceiving::STATUS_LABELS[$status] ?? $status }}</option>
                     @endforeach
                 </select>
             </div>
@@ -412,94 +130,51 @@
         </form>
     </div>
 
-    <div class="d-flex flex-column gap-3">
-        @forelse($receivings as $receiving)
-            @php
-                $totalOrder = $receiving->items->sum('qty_ordered');
-                $totalReceived = $receiving->items->sum('qty_received');
-                $totalRejected = $receiving->items->sum('qty_rejected');
-                $progressPercent = $totalOrder > 0 ? min(100, round(($totalReceived / $totalOrder) * 100)) : 0;
-            @endphp
-            <div class="receiving-card" id="receiving-{{ $receiving->id }}">
-                <div class="receiving-card-head">
-                    <div>
-                        <div class="receiving-ref">{{ $receiving->reference_number }}</div>
-                        <div class="receiving-meta">
-                            <span>Vendor {{ $receiving->vendor_name ?? '-' }}</span>
-                            <span>PO {{ $receiving->po_number ?? '-' }}</span>
-                            <span>DO/SJ {{ $receiving->do_number ?? '-' }}</span>
-                            <span>GR {{ $receiving->gr_number ?? '-' }}</span>
-                            <span>Terima {{ optional($receiving->received_date)->format('d M Y') ?? '-' }}</span>
-                        </div>
-                        <div class="receiving-summary">
-                            <span class="summary-chip">Order {{ number_format($totalOrder) }}</span>
-                            <span class="summary-chip text-success">Terima {{ number_format($totalReceived) }}</span>
-                            <span class="summary-chip text-danger">Tolak {{ number_format($totalRejected) }}</span>
-                            <span class="summary-chip">Progress {{ $progressPercent }}%</span>
-                        </div>
-                    </div>
-                    <span class="badge bg-light text-dark border soft-badge">{{ $receiving->status }}</span>
-                </div>
-                @if($receiving->unposted_qty > 0)
-                    <div class="alert alert-warning mx-3 mt-3 mb-0" role="status">
-                        Ada jumlah Terima yang belum masuk stok Gudang Besar. Klik <strong>Update Penerimaan & Stok</strong> untuk mencatat kekurangannya.
-                    </div>
-                @endif
-                <form method="POST" action="{{ route('bum.receivings.receive', $receiving) }}">
-                    @csrf
-                    <div class="table-responsive receiving-table">
-                        <table class="table align-middle mb-0">
-                            <thead>
-                                <tr>
-                                    <th style="min-width: 320px;">Barang</th>
-                                    <th class="text-end">Order</th>
-                                    <th class="text-end" style="min-width: 150px;">Terima</th>
-                                    <th class="text-end" style="min-width: 150px;">Tolak</th>
-                                    <th style="min-width: 220px;">Catatan</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach($receiving->items as $line)
-                                    <tr>
-                                        <td class="wrap fw-semibold">{{ $line->item->code ?? '-' }} - {{ $line->item->name ?? '-' }}</td>
-                                        <td class="text-end">{{ $line->qty_ordered }}</td>
-                                        <td><input type="number" min="0" name="items[{{ $line->id }}][qty_received]" value="{{ $line->qty_received }}" class="form-control text-end"></td>
-                                        <td><input type="number" min="0" name="items[{{ $line->id }}][qty_rejected]" value="{{ $line->qty_rejected }}" class="form-control text-end"></td>
-                                        <td><input name="items[{{ $line->id }}][notes]" value="{{ $line->notes }}" class="form-control"></td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="receiving-card-footer">
-                        <p class="small text-muted">Terima adalah jumlah kumulatif yang diterima dalam satuan besar. Stok masuk ke Gudang Besar di Master Barang; penyimpanan ulang dengan jumlah sama tidak menambah stok lagi.</p>
-                        <div class="row g-2 align-items-center">
-                            <div class="col-md-3">
-                                <input type="date" name="received_date" value="{{ optional($receiving->received_date)->format('Y-m-d') ?? now()->format('Y-m-d') }}" class="form-control" required>
-                            </div>
-                            <div class="col-md-4">
-                                <select name="status" class="form-select">
-                                    @foreach(['RECEIVED', 'PARTIALLY_RECEIVED', 'REJECTED', 'STORED', 'CLOSED'] as $status)
-                                        <option value="{{ $status }}" @selected($receiving->status === $status)>{{ $status }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="col-md-5">
-                                <button class="btn btn-primary receiving-btn w-100">Update Penerimaan & Stok</button>
-                            </div>
-                        </div>
-                    </div>
-                </form>
+    <section class="receiving-card" id="receivingDocuments" aria-labelledby="receivingDocumentsTitle">
+        <div class="receiving-card-head align-items-center">
+            <div>
+                <h2 class="h6 fw-bold mb-1" id="receivingDocumentsTitle">Daftar Penerimaan</h2>
+                <div class="small text-muted">Buka satu dokumen untuk memeriksa dan memproses barangnya.</div>
             </div>
-        @empty
-            <div class="empty-state">
-                <div>
-                    <div class="fw-bold text-dark mb-1">Belum ada dokumen penerimaan</div>
-                    <div>Buat dokumen pertama lewat tombol Buat Penerimaan.</div>
-                </div>
-            </div>
-        @endforelse
-    </div>
+            <span class="small text-muted">{{ number_format($receivings->total()) }} dokumen</span>
+        </div>
+        <div class="table-responsive receiving-table">
+            <table class="table align-middle mb-0 receiving-document-table">
+                <thead><tr>
+                    <th>Dokumen</th><th>Vendor</th><th>Tanggal Terima</th>
+                    <th class="text-end">Jenis Barang</th><th>Penerimaan</th><th>Status</th><th class="text-end">Aksi</th>
+                </tr></thead>
+                <tbody>
+                    @forelse($receivings as $receiving)
+                        @php($detailUrl = route('bum.receivings.show', ['receiving' => $receiving, 'list' => request()->only(['search', 'status', 'date_from', 'date_to', 'sort', 'direction', 'page'])]))
+                        <tr>
+                            <td>
+                                <a href="{{ $detailUrl }}" class="fw-bold text-dark">{{ $receiving->reference_number }}</a>
+                                <div class="small text-muted mt-1">PO {{ $receiving->po_number ?: '—' }} · GR {{ $receiving->gr_number ?: '—' }}</div>
+                                @if($receiving->unposted_qty > 0)
+                                    <div class="small text-danger mt-1"><i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>Ada jumlah Terima yang belum masuk stok Gudang Besar.</div>
+                                @endif
+                            </td>
+                            <td>{{ $receiving->vendor_name ?: '—' }}</td>
+                            <td class="text-nowrap">{{ $receiving->received_date?->format('d M Y') ?? 'Belum diterima' }}</td>
+                            <td class="text-end">{{ number_format($receiving->items_count) }} jenis</td>
+                            <td>
+                                <span class="fw-semibold">{{ number_format($receiving->items_sum_qty_received ?? 0) }}</span>
+                                <span class="text-muted">/ {{ number_format($receiving->items_sum_qty_ordered ?? 0) }} terima</span>
+                                @if($receiving->items_sum_qty_rejected > 0)
+                                    <div class="small text-danger">{{ number_format($receiving->items_sum_qty_rejected) }} ditolak</div>
+                                @endif
+                            </td>
+                            <td>@include('bum.partials.receiving-status', ['status' => $receiving->status])</td>
+                            <td class="text-end"><a href="{{ $detailUrl }}" class="btn btn-outline-primary receiving-btn text-nowrap">Lihat / Proses <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></a></td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="7" class="text-center text-muted py-5">Belum ada dokumen penerimaan. Buat dokumen lewat tombol <strong>Buat Penerimaan</strong>.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </section>
 
     <div class="mt-3">
         {{ $receivings->appends(request()->query())->links('pagination::bootstrap-5') }}
