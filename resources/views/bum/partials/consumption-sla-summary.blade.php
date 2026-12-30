@@ -12,5 +12,5 @@
             </div>
         </div>
     @endforeach
-    <div class="col-12"><div class="text-muted small">Rata-rata hanya menghitung tahap yang sudah selesai untuk permintaan yang dibuat dalam periode terpilih. Durasi memakai waktu kalender (24 jam); tiket dibatalkan dan data waktu yang belum lengkap tidak masuk rata-rata.</div></div>
+    <div class="col-12"><div class="text-muted small">Rata-rata hanya menghitung tahap yang sudah selesai untuk permintaan yang dibuat dalam periode terpilih. Durasi memakai waktu kalender (24 jam). Tiket yang dibatalkan dan data waktu yang belum lengkap tidak masuk rata-rata.</div></div>
 </div>

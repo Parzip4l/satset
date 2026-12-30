@@ -68,7 +68,7 @@ class PracticeService
             $record = DB::table('it_practice_records')->where('id', $id)->lockForUpdate()->first();
             abort_unless($record, 404);
             abort_unless($this->canManage($actor, $record), 403);
-            abort_unless($record->lock_version === (int) $data['lock_version'], 409, 'Catatan berubah; muat ulang.');
+            abort_unless($record->lock_version === (int) $data['lock_version'], 409, 'Catatan berubah. Muat ulang halaman.');
             $fields = json_decode($record->data, true, 512, JSON_THROW_ON_ERROR);
             $from = $record->status;
             $to = $from;
@@ -87,7 +87,7 @@ class PracticeService
                     abort_unless($from === 'draft', 409, 'Artikel dalam review/terpublikasi tidak dapat diubah.');
                 }
                 if ($record->type === 'change') {
-                    abort_unless(in_array($from, ['draft', 'assessment'], true), 409, 'Rencana terotorisasi tidak dapat diubah; buat revisi.');
+                    abort_unless(in_array($from, ['draft', 'assessment'], true), 409, 'Rencana terotorisasi tidak dapat diubah. Buat revisi.');
                 }
                 $fields = array_replace($fields, Validator::make($input, $rules)->validate());
                 if ($record->type === 'asset') {

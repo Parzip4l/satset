@@ -17,7 +17,7 @@ class ConfigurationVersion extends Model
     {
         static::updating(function (self $version) {
             if ($version->getRawOriginal('state') === 'published') {
-                throw new LogicException('Versi terpublikasi tidak dapat diubah; buat draft baru.');
+                throw new LogicException('Versi terpublikasi tidak dapat diubah. Buat draft baru.');
             }
         });
         static::deleting(fn () => throw new LogicException('Versi konfigurasi tidak dapat dihapus.'));

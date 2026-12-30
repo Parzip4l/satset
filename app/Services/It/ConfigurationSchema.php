@@ -134,7 +134,7 @@ class ConfigurationSchema
         } else {
             foreach (self::PROFILES as $name => $value) {
                 if (! array_key_exists($name, $config['profiles']) || $config['profiles'][$name] !== $value) {
-                    $this->fail('profiles', 'Profil proses Fase 3–4 dilindungi; pengajuan belum boleh dibuka.');
+                    $this->fail('profiles', 'Profil proses Fase 3–4 dilindungi. Pengajuan belum boleh dibuka.');
                 }
             }
         }

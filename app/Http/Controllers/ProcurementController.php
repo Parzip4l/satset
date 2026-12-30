@@ -113,7 +113,7 @@ class ProcurementController extends Controller
                         'fulfillments' => [],
                     ],
                 ]);
-                $ticket->histories()->create(['user_id' => $request->user()->id, 'status_id' => $ticket->status_id, 'action' => 'Pengajuan Pengadaan Barang dibuat; menunggu kadep/manager.']);
+                $ticket->histories()->create(['user_id' => $request->user()->id, 'status_id' => $ticket->status_id, 'action' => 'Pengajuan Pengadaan Barang dibuat dan menunggu kadep/manager.']);
                 app(SatsetInitialApprovalService::class)->start($ticket);
 
                 return $ticket;

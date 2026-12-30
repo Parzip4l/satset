@@ -375,7 +375,7 @@
                         <div class="col-12">
                             <label class="form-label">Perlakuan stok dari file</label>
                             <select name="stock_mode" class="form-select" required>
-                                <option value="keep" @selected(old('stock_mode', 'keep') === 'keep')>Pertahankan stok existing; item baru stok 0</option>
+                                <option value="keep" @selected(old('stock_mode', 'keep') === 'keep')>Pertahankan stok lama (stok awal barang baru 0)</option>
                                 <option value="small" @selected(old('stock_mode') === 'small')>Overwrite Gudang Kecil</option>
                                 <option value="big" @selected(old('stock_mode') === 'big')>Overwrite Gudang Besar</option>
                                 <option value="both" @selected(old('stock_mode') === 'both')>Overwrite Gudang Besar & Gudang Kecil</option>

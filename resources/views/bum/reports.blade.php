@@ -301,7 +301,7 @@
                 </div>
             </div>
     </section>
-    <p class="muted-text small mb-4">Satuan stok opname mengikuti master barang saat ini. Saldo awal diambil dari mutasi pertama dalam bulan; penerimaan dan penyesuaian selama bulan dapat memengaruhi pengeluaran.</p>
+    <p class="muted-text small mb-4">Satuan stok opname mengikuti master barang saat ini. Saldo awal diambil dari mutasi pertama dalam bulan. Penerimaan dan penyesuaian selama bulan dapat memengaruhi pengeluaran.</p>
 
     <section class="report-card chart-card mb-4" aria-label="Grafik konsumsi dan laporan GA">
         @foreach([

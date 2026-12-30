@@ -54,7 +54,7 @@ class ItConfigurationSeeder extends Seeder
             $configuration = app(ConfigurationSchema::class)->validate(self::baseline());
             $set = DB::table('it_configuration_sets')->insertGetId(['code' => 'it', 'revision' => 0, 'created_at' => now(), 'updated_at' => now()]);
             $version = ConfigurationVersion::create(['configuration_set_id' => $set, 'number' => 1, 'state' => 'draft', 'configuration' => $configuration, 'checksum' => ConfigurationStore::checksum($configuration), 'created_by' => $actorId, 'updated_by' => $actorId]);
-            DB::table('it_configuration_events')->insert(['configuration_set_id' => $set, 'version_id' => $version->id, 'actor_id' => $actorId, 'action' => 'initialized', 'reason' => 'Draft awal Fase 2; belum dipublikasikan dan tidak membuka pengajuan.', 'after_checksum' => $version->checksum, 'created_at' => now()]);
+            DB::table('it_configuration_events')->insert(['configuration_set_id' => $set, 'version_id' => $version->id, 'actor_id' => $actorId, 'action' => 'initialized', 'reason' => 'Draft awal Fase 2 belum dipublikasikan dan tidak membuka pengajuan.', 'after_checksum' => $version->checksum, 'created_at' => now()]);
         });
     }
 }

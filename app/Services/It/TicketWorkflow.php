@@ -190,7 +190,7 @@ class TicketWorkflow
             } catch (\Throwable $e) {
                 report($e);
                 $approverId = null;
-                $exception = 'Resolver approver gagal atau menghasilkan self-approval; diperlukan tindak lanjut koordinator.';
+                $exception = 'Resolver approver gagal atau menghasilkan self-approval. Diperlukan tindak lanjut koordinator.';
             }
             DB::table('it_ticket_approvals')->insert(['request_id' => $ticket->id, 'cycle' => $d->cycle, 'rule_key' => $rule['key'],
                 'approver_id' => $approverId, 'status' => $exception ? 'exception' : 'pending', 'reason' => $exception, 'created_at' => now(), 'updated_at' => now()]);
@@ -415,7 +415,7 @@ class TicketWorkflow
                         $this->state($d, ['resolved', 'closed']);
                         $this->reason($reason);
                         $since = $d->closed_at ?? $d->resolved_at;
-                        abort_unless($since && now()->lessThanOrEqualTo(\Illuminate\Support\Carbon::parse($since)->addDays($cfg['profiles']['reopen_days'])), 409, 'Batas waktu reopen berakhir; buat tiket terkait.');
+                        abort_unless($since && now()->lessThanOrEqualTo(\Illuminate\Support\Carbon::parse($since)->addDays($cfg['profiles']['reopen_days'])), 409, 'Batas waktu reopen berakhir. Buat tiket terkait.');
                         $d->status = $d->support_team_id ? 'queued' : 'triage';
                         $d->resolved_at = null;
                         $d->closed_at = null;

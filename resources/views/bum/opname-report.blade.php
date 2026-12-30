@@ -77,6 +77,6 @@
         @endforeach
     </tbody>
 </table>
-<div class="explanation">Selisih = stok fisik - stok sistem pada saat opname. Nilai negatif menunjukkan kekurangan; nilai positif menunjukkan kelebihan. Angka berasal dari hasil opname yang tersimpan, termasuk pemeriksaan berulang pada barang yang sama dalam satu periode.</div>
+<div class="explanation">Selisih = stok fisik - stok sistem pada saat opname. Nilai negatif menunjukkan kekurangan. Nilai positif menunjukkan kelebihan. Angka berasal dari hasil opname yang tersimpan, termasuk pemeriksaan berulang pada barang yang sama dalam satu periode.</div>
 </body>
 </html>

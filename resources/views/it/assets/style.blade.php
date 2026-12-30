@@ -1,4 +1,12 @@
 <style>
+.it-assets .pagination-sm .page-link {
+    width: auto;
+    min-width: 2rem;
+    height: auto;
+    padding: .4rem .6rem;
+    line-height: 1.4;
+    white-space: nowrap;
+}
 .it-assets { --asset-ink:#243044; --asset-muted:#6b778b; color:var(--asset-ink); }
 .it-assets .asset-hero { background:#fff; border:1px solid #e5eaf0; border-radius:8px; padding:24px; }
 .it-assets .asset-hero h1 { color:var(--asset-ink); font-size:1.55rem; font-weight:750; margin-bottom:7px; }
