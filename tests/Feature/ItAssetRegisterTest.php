@@ -82,6 +82,7 @@ class ItAssetRegisterTest extends TestCase
         });
         (require database_path('migrations/2026_11_25_000001_create_it_asset_register.php'))->up();
         (require database_path('migrations/2026_11_25_000002_add_specifications_to_it_assets.php'))->up();
+        (require database_path('migrations/2026_12_08_000001_add_public_id_to_it_assets.php'))->up();
         $this->operator = $this->user('Petugas IT', 'superadmin');
         $this->andi = $this->user('Andi');
         $this->budi = $this->user('Budi');
@@ -119,6 +120,42 @@ class ItAssetRegisterTest extends TestCase
     private function move(Asset $asset, array $changes = []): array
     {
         return array_replace(['lock_version' => $asset->lock_version, 'assigned_employee_portal_id' => $this->budiPortalId, 'location_name' => 'Depo Kelapa Gading', 'status' => 'in_use', 'reason' => 'Pengalihan perangkat untuk penempatan kerja baru.'], $changes);
+    }
+
+    public function test_migration_assigns_existing_assets_distinct_public_ids(): void
+    {
+        $first = $this->create();
+        $second = $this->create(['asset_tag' => 'IT-002']);
+        $migration = require database_path('migrations/2026_12_08_000001_add_public_id_to_it_assets.php');
+        $migration->down();
+        $migration->up();
+
+        $this->assertNotSame($first->refresh()->public_id, $second->refresh()->public_id);
+        $this->get(route('it.assets.show', $first))->assertOk()->assertSee('IT-001');
+        $this->assertSame(1, $first->histories()->count());
+    }
+
+    public function test_asset_links_use_public_uuids_and_reject_numeric_ids(): void
+    {
+        $asset = $this->create();
+        $this->assertTrue(Str::isUuid($asset->public_id));
+        $this->assertSame(url('/it/assets/'.$asset->public_id), route('it.assets.show', $asset));
+        $this->get('/it/assets/'.$asset->id)->assertNotFound();
+        $this->get('/it/assets/'.$asset->id.'/edit')->assertNotFound();
+        $this->put('/it/assets/'.$asset->id)->assertNotFound();
+        $this->post('/it/assets/'.$asset->id.'/move')->assertNotFound();
+    }
+
+    public function test_asset_pages_preserve_filters_and_use_bootstrap_navigation(): void
+    {
+        $asset = $this->create();
+        for ($i = 2; $i <= 21; $i++) {
+            $asset->replicate(['public_id'])->fill(['asset_tag' => sprintf('IT-%03d', $i)])->save();
+        }
+        $url = route('it.assets.index', ['search' => 'Laptop', 'sort' => 'asset_tag']);
+        $this->get($url)->assertOk()->assertSee('Selanjutnya')->assertDontSee('pagination.next')
+            ->assertSee($url.'&page=2')->assertDontSee('IT-021');
+        $this->get($url.'&page=2')->assertOk()->assertSee('Sebelumnya')->assertSee('IT-021');
     }
 
     public function test_create_records_optional_unknown_values_and_initial_history(): void

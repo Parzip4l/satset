@@ -2,13 +2,26 @@
 
 namespace App\Models\It;
 
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
 class Asset extends Model
 {
+    use HasUuids;
+
     protected $table = 'it_assets';
 
     protected $fillable = ['asset_tag', 'name', 'type_id', 'location_id', 'assigned_employee_id', 'brand', 'model', 'serial_number', 'acquired_on', 'purchase_price', 'expires_on', 'status', 'notes', 'specifications', 'lock_version', 'created_by'];
+
+    public function uniqueIds(): array
+    {
+        return ['public_id'];
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'public_id';
+    }
 
     protected function casts(): array
     {

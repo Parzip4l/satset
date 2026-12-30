@@ -51,7 +51,7 @@
                     </tbody></table></div>
                 </article>
                 @endforeach
-                {{ $histories->links() }}
+                {{ $histories->onEachSide(1)->links('it.assets.pagination') }}
             </section>
         </div>
         <div class="col-xl-5"><section class="asset-card"><h2 class="asset-section">Mutasi / Penempatan</h2><p class="asset-note mb-4">Gunakan form ini untuk perpindahan karyawan, pemindahan lokasi, pengembalian ke persediaan, atau perubahan status.</p><form action="{{ route('it.assets.move', $asset) }}" method="POST" data-asset-save>@csrf<input type="hidden" name="lock_version" value="{{ $asset->lock_version }}"><div class="row g-3">

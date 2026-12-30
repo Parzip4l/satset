@@ -28,7 +28,7 @@
         @php($state = \App\Support\ItAssetAccess::STATUSES[$asset->status] ?? ['label' => $asset->status, 'color' => 'secondary'])
         <tr><td><a class="fw-semibold" href="{{ route('it.assets.show', $asset) }}">{{ $asset->asset_tag }}</a><div>{{ $asset->name }}</div>@if($asset->serial_number)<div class="asset-note">SN: {{ $asset->serial_number }}</div>@endif</td><td>{{ $asset->type->name }}</td><td>{{ $asset->location->name }}</td><td>{{ $asset->assignee?->name ?? 'Persediaan / tanpa pemegang' }}</td><td><span class="badge bg-{{ $state['color'] }}">{{ $state['label'] }}</span></td><td>{{ $asset->age_label }}@if($asset->acquired_on)<div class="asset-note">{{ $asset->acquired_on->format('d M Y') }}</div>@endif</td><td class="text-end text-nowrap">{{ $asset->purchase_price !== null ? 'Rp'.number_format($asset->purchase_price, 2, ',', '.') : 'Belum dicatat' }}</td><td><a class="btn btn-outline-secondary btn-sm" href="{{ route('it.assets.show', $asset) }}">Detail</a></td></tr>
         @empty<tr><td colspan="8"><div class="asset-empty"><i class="bi bi-pc-display fs-1 text-muted"></i><h2 class="h5 mt-3">Belum ada aset IT</h2><div class="asset-note">Tambahkan aset baru atau ubah filter pencarian.</div></div></td></tr>@endforelse
-        </tbody></table></div>{{ $assets->links() }}
+        </tbody></table></div>{{ $assets->onEachSide(1)->links('it.assets.pagination') }}
     </div>
 </div>
 @endsection

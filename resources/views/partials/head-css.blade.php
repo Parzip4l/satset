@@ -112,6 +112,29 @@
         top: 50%;
         transform: translateY(-50%);
     }
+    [data-sidebar="icon"] #sidebar:not(.horizontal-sidebar) .pe-app-sidebar-logo {
+        padding-inline: 0 !important;
+        justify-content: center;
+    }
+    [data-sidebar="icon"] #sidebar:not(.horizontal-sidebar) .pe-app-sidebar-logo img {
+        width: 36px;
+        object-fit: cover;
+        object-position: left;
+    }
+    [data-sidebar="icon"] #sidebar:not(.horizontal-sidebar) .pe-main-menu > .pe-slide > .pe-nav-link {
+        justify-content: center;
+        padding-inline: 0;
+    }
+    [data-sidebar="icon"] #sidebar:not(.horizontal-sidebar) .pe-main-menu > .pe-slide > .pe-nav-link > .pe-nav-icon {
+        margin-inline: 0;
+    }
+    [data-sidebar="icon"] #sidebar:not(.horizontal-sidebar) .pe-main-menu > .pe-slide > .pe-nav-link > :is(.pe-nav-content, .badge, .pe-nav-arrow) {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
     .bg-success-subtle { background-color: rgba(25, 135, 84, 0.1) !important; }
     .bg-warning-subtle { background-color: rgba(255, 193, 7, 0.1) !important; }
     .bg-danger-subtle { background-color: rgba(220, 53, 69, 0.1) !important; }
